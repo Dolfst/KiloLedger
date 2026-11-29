@@ -234,6 +234,9 @@ public sealed class MainActivity : Activity
         root.Orientation = Orientation.Vertical;
         root.SetPadding(Dp(12), Dp(8), Dp(12), Dp(4));
         root.SetBackgroundColor(AndroidColor.Rgb(245, 247, 250));
+        root.LayoutParameters = new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent,
+            ViewGroup.LayoutParams.MatchParent);
 
         LinearLayout titleRow = NewRow();
         titleRow.SetGravity(GravityFlags.CenterVertical);
