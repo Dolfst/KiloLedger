@@ -3211,6 +3211,93 @@ public sealed class MainActivity : Activity
             .Show();
     }
 
+    private void ManageExpenseCategories()
+    {
+        if (!IsCompleteData(DataDirectory))
+        {
+            ShowMessage(L10n.Get("error.import_kpk_first"));
+            return;
+        }
+        List<string> categories = ExpenseDataStore.LoadExpenseCategories(DataDirectory);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            .SetTitle(L10n.Get("title.expense_categories"))
+            .SetPositiveButton(L10n.Get("button.close"), delegate { })
+            .SetNeutralButton(L10n.Get("button.add"), delegate { AddExpenseCategory(); });
+        if (categories.Count > 0)
+        {
+            string[] names = categories.ToArray();
+            builder.SetItems(names, delegate(object sender, DialogClickEventArgs e)
+            {
+                ShowExpenseCategoryActions(names[e.Which]);
+            });
+        }
+        builder.Show();
+    }
+
+    private void ShowExpenseCategoryActions(string name)
+    {
+        new AlertDialog.Builder(this)
+            .SetTitle(name)
+            .SetItems(new string[] { L10n.Get("button.rename"), L10n.Get("button.delete") },
+                delegate(object sender, DialogClickEventArgs e)
+                {
+                    if (e.Which == 0)
+                        RenameExpenseCategory(name);
+                    else
+                        ConfirmDeleteExpenseCategory(name);
+                })
+            .Show();
+    }
+
+    private void AddExpenseCategory()
+    {
+        RenderEditor(L10n.Get("title.new_category"), new List<EditorField>
+        {
+            EditorField.Text(L10n.Get("label.name"), "", true)
+        }, delegate(string[] values)
+        {
+            ExpenseDataStore.AddExpenseCategory(DataDirectory, values[0]);
+            RefreshRecords();
+        });
+    }
+
+    private void RenameExpenseCategory(string oldName)
+    {
+        RenderEditor(L10n.Get("title.rename_category"), new List<EditorField>
+        {
+            EditorField.Text(L10n.Get("label.new_name"), oldName, true)
+        }, delegate(string[] values)
+        {
+            ExpenseDataStore.RenameExpenseCategory(DataDirectory, oldName, values[0]);
+            if (filterCategory == oldName)
+                filterCategory = values[0].Trim();
+            RefreshRecords();
+        });
+    }
+
+    private void ConfirmDeleteExpenseCategory(string name)
+    {
+        new AlertDialog.Builder(this)
+            .SetTitle(L10n.Get("confirm.delete_category"))
+            .SetMessage(L10n.Get("error.move_records_no_delete"))
+            .SetNegativeButton(L10n.Get("button.cancel"), delegate { })
+            .SetPositiveButton(L10n.Get("button.delete"), delegate
+            {
+                try
+                {
+                    ExpenseDataStore.DeleteExpenseCategory(DataDirectory, name);
+                    if (filterCategory == name)
+                        filterCategory = AllCategories;
+                    RefreshRecords();
+                }
+                catch (Exception ex)
+                {
+                    ShowMessage((L10n.Get("error.delete_category_failed") + " ") + ex.Message);
+                }
+            })
+            .Show();
+    }
+
     private void ResetSectionFilter()
     {
         if (selectedSection == Fuel)
