@@ -797,11 +797,20 @@ namespace Alfa156.Desktop
         private FlowLayoutPanel BuildRecordContextBar()
         {
             FlowLayoutPanel bar = CreateContextStrip();
+            bar.Controls.Add(MakeButton("tab.categories", ManageCategoriesFromContextBar));
             bar.Controls.Add(MakeButton("button.apply_template", ApplyTemplateToActiveGrid));
             bar.Controls.Add(MakeButton("button.save_template", SaveActiveRowAsTemplate));
             bar.Controls.Add(MakeButton("button.attach_receipt", AttachReceiptPhoto));
             bar.Controls.Add(MakeButton("button.delete_receipt", DeleteReceiptPhoto));
             return bar;
+        }
+
+        private void ManageCategoriesFromContextBar(object sender, EventArgs e)
+        {
+            if (tabs.SelectedTab != null && String.Equals(tabs.SelectedTab.Tag as string, "tab.expenses", StringComparison.OrdinalIgnoreCase))
+                ShowManageExpenseCategoriesDialog();
+            else
+                ShowManageRepairCategoriesDialog();
         }
 
         private static FlowLayoutPanel CreateContextStrip()
@@ -899,6 +908,7 @@ namespace Alfa156.Desktop
                 delegate { ApplyExpenseFilterFromUi(); },
                 delegate { ResetExpenseFilter(); });
         }
+
 
         private FlowLayoutPanel BuildUtilityFilterBar()
         {
@@ -3302,10 +3312,298 @@ namespace Alfa156.Desktop
             }
         }
 
+        private void SyncGridToRepositoryIfLoaded()
+        {
+            if (!String.IsNullOrEmpty(repository.DirectoryPath) ||
+                carsGrid.Rows.Count > 1 || fuelGrid.Rows.Count > 1 ||
+                repairsGrid.Rows.Count > 1 || expensesGrid.Rows.Count > 1 ||
+                categoriesGrid.Rows.Count > 1 || expenseCategoriesGrid.Rows.Count > 1)
+            {
+                PullAll();
+            }
+        }
+
+        private void ShowManageExpenseCategoriesDialog()
+        {
+            try
+            {
+                SyncGridToRepositoryIfLoaded();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+                return;
+            }
+            ShowCategoryManagerDialog(
+                L10n.Get("title.expense_categories"),
+                L10n.Get("title.new_expense_category"),
+                L10n.Get("title.rename_expense_category"),
+                delegate
+                {
+                    List<string> list = new List<string>();
+                    for (int i = 0; i < repository.ExpenseCategories.Count; i++)
+                    {
+                        string[] c = RecordIds.StripId(repository.ExpenseCategories[i]);
+                        if (c.Length > 0 && !String.IsNullOrEmpty(c[0]))
+                            list.Add(c[0].Trim());
+                    }
+                    return list;
+                },
+                delegate(string name) { repository.AddExpenseCategory(name); },
+                delegate(string oldName, string newName)
+                {
+                    repository.RenameExpenseCategory(oldName, newName);
+                    if (String.Equals(expenseFilterCategoryValue, oldName, StringComparison.OrdinalIgnoreCase))
+                        expenseFilterCategoryValue = newName.Trim();
+                },
+                delegate(string name)
+                {
+                    repository.DeleteExpenseCategory(name);
+                    if (String.Equals(expenseFilterCategoryValue, name, StringComparison.OrdinalIgnoreCase))
+                        expenseFilterCategoryValue = "Все категории";
+                },
+                delegate
+                {
+                    suppressDirty = true;
+                    try
+                    {
+                        BindGrid(expenseCategoriesGrid, repository.ExpenseCategories, 1);
+                        BindGrid(expensesGrid, repository.Expenses, 6);
+                        RefreshCategoryFilterLists();
+                        ApplyExpenseFilterVisibility();
+                        RefreshSummaryText();
+                    }
+                    finally
+                    {
+                        suppressDirty = false;
+                    }
+                    MarkDirty();
+                });
+        }
+
+        private void ShowManageRepairCategoriesDialog()
+        {
+            try
+            {
+                SyncGridToRepositoryIfLoaded();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+                return;
+            }
+            ShowCategoryManagerDialog(
+                L10n.Get("title.repair_categories"),
+                L10n.Get("title.new_category"),
+                L10n.Get("title.rename_category"),
+                delegate
+                {
+                    List<string> list = new List<string>();
+                    for (int i = 0; i < repository.Categories.Count; i++)
+                    {
+                        string[] c = RecordIds.StripId(repository.Categories[i]);
+                        if (c.Length > 0 && !String.IsNullOrEmpty(c[0]))
+                            list.Add(c[0].Trim());
+                    }
+                    return list;
+                },
+                delegate(string name) { repository.AddRepairCategory(name); },
+                delegate(string oldName, string newName)
+                {
+                    repository.RenameRepairCategory(oldName, newName);
+                    if (String.Equals(repairFilterCategoryValue, oldName, StringComparison.OrdinalIgnoreCase))
+                        repairFilterCategoryValue = newName.Trim();
+                },
+                delegate(string name)
+                {
+                    repository.DeleteRepairCategory(name);
+                    if (String.Equals(repairFilterCategoryValue, name, StringComparison.OrdinalIgnoreCase))
+                        repairFilterCategoryValue = "Все категории";
+                },
+                delegate
+                {
+                    suppressDirty = true;
+                    try
+                    {
+                        BindGrid(categoriesGrid, repository.Categories, 1);
+                        BindGrid(repairsGrid, repository.Repairs, 9);
+                        RefreshCategoryFilterLists();
+                        ApplyRepairFilterVisibility();
+                        RefreshSummaryText();
+                    }
+                    finally
+                    {
+                        suppressDirty = false;
+                    }
+                    MarkDirty();
+                });
+        }
+
+        private void ShowCategoryManagerDialog(
+            string title,
+            string addTitle,
+            string renameTitle,
+            Func<List<string>> getCategories,
+            Action<string> onAdd,
+            Action<string, string> onRename,
+            Action<string> onDelete,
+            Action onModified)
+        {
+            using (Form dialog = new Form())
+            {
+                dialog.Text = title;
+                dialog.Width = 430;
+                dialog.Height = 440;
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.MaximizeBox = false;
+                dialog.MinimizeBox = false;
+                dialog.BackColor = Color.FromArgb(245, 247, 250);
+                dialog.Font = new Font("Segoe UI", 9F);
+
+                ListBox listBox = new ListBox
+                {
+                    Left = 14,
+                    Top = 14,
+                    Width = 270,
+                    Height = 360,
+                    Font = new Font("Segoe UI", 10F),
+                    BackColor = Color.White
+                };
+
+                Action reloadList = delegate
+                {
+                    int sel = listBox.SelectedIndex;
+                    listBox.Items.Clear();
+                    List<string> items = getCategories();
+                    for (int i = 0; i < items.Count; i++)
+                        listBox.Items.Add(items[i]);
+                    if (sel >= 0 && sel < listBox.Items.Count)
+                        listBox.SelectedIndex = sel;
+                    else if (listBox.Items.Count > 0)
+                        listBox.SelectedIndex = 0;
+                };
+
+                reloadList();
+
+                Button btnAdd = new Button
+                {
+                    Text = L10n.Get("button.add"),
+                    Left = 296,
+                    Top = 14,
+                    Width = 104,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(47, 67, 91),
+                    ForeColor = Color.White
+                };
+                btnAdd.Click += delegate
+                {
+                    string name = PromptText(addTitle, L10n.Get("label.name"), "");
+                    if (String.IsNullOrEmpty(name))
+                        return;
+                    try
+                    {
+                        onAdd(name);
+                        reloadList();
+                        onModified();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, L10n.Get("title.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                Button btnRename = new Button
+                {
+                    Text = L10n.Get("button.rename"),
+                    Left = 296,
+                    Top = 54,
+                    Width = 104,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.White,
+                    ForeColor = Color.FromArgb(35, 51, 70)
+                };
+                btnRename.Click += delegate
+                {
+                    if (listBox.SelectedIndex < 0)
+                        return;
+                    string oldName = listBox.SelectedItem.ToString();
+                    string newName = PromptText(renameTitle, L10n.Get("label.new_name"), oldName);
+                    if (String.IsNullOrEmpty(newName) || newName == oldName)
+                        return;
+                    try
+                    {
+                        onRename(oldName, newName);
+                        reloadList();
+                        onModified();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, L10n.Get("title.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                Button btnDelete = new Button
+                {
+                    Text = L10n.Get("button.delete"),
+                    Left = 296,
+                    Top = 94,
+                    Width = 104,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.White,
+                    ForeColor = Color.FromArgb(180, 40, 40)
+                };
+                btnDelete.Click += delegate
+                {
+                    if (listBox.SelectedIndex < 0)
+                        return;
+                    string name = listBox.SelectedItem.ToString();
+                    if (MessageBox.Show(
+                        L10n.Get("confirm.delete_category_detail"),
+                        title,
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question) != DialogResult.Yes)
+                        return;
+                    try
+                    {
+                        onDelete(name);
+                        reloadList();
+                        onModified();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, L10n.Get("title.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                Button btnClose = new Button
+                {
+                    Text = L10n.Get("button.close"),
+                    Left = 296,
+                    Top = 342,
+                    Width = 104,
+                    Height = 32,
+                    DialogResult = DialogResult.OK
+                };
+
+                dialog.Controls.Add(listBox);
+                dialog.Controls.Add(btnAdd);
+                dialog.Controls.Add(btnRename);
+                dialog.Controls.Add(btnDelete);
+                dialog.Controls.Add(btnClose);
+                dialog.CancelButton = btnClose;
+
+                dialog.ShowDialog(this);
+            }
+        }
 
         private void WireDirty(DataGridView grid)
         {
             grid.CellValueChanged += delegate { MarkDirty(); };
+
             grid.UserAddedRow += delegate { MarkDirty(); };
             grid.UserDeletingRow += GridUserDeletingRow;
             grid.UserDeletedRow += delegate { MarkDirty(); };

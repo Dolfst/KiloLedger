@@ -613,5 +613,190 @@ namespace Alfa156.Desktop.Data
                 result[i] = i < source.Length ? (source[i] ?? "") : "";
             return result;
         }
+
+        private static string ValidateCategoryName(string name)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0)
+                throw new InvalidOperationException(L10n.Get("error.enter_category_name"));
+            if (String.Equals(name, "Все категории", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(L10n.Get("error.reserved_for_filter"));
+            if (name.IndexOf('\r') >= 0 || name.IndexOf('\n') >= 0)
+                throw new InvalidOperationException(L10n.Get("error.category_name_newline"));
+            return name;
+        }
+
+        public void AddExpenseCategory(string name)
+        {
+            name = ValidateCategoryName(name);
+            for (int i = 0; i < ExpenseCategories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(ExpenseCategories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
+            }
+            string[] row = RecordIds.EnsureId(new string[] { name }, RecordIds.PrefixForFile(AlfaCodec.ExpenseCategoriesFile));
+            ExpenseCategories.Add(row);
+        }
+
+        public void RenameExpenseCategory(string oldName, string newName)
+        {
+            newName = ValidateCategoryName(newName);
+            int foundIndex = -1;
+            for (int i = 0; i < ExpenseCategories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(ExpenseCategories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), oldName, StringComparison.OrdinalIgnoreCase))
+                {
+                    foundIndex = i;
+                    break;
+                }
+            }
+            if (foundIndex < 0)
+                throw new InvalidOperationException(L10n.Get("error.category_missing"));
+            if (String.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(L10n.Get("error.same_name"));
+
+            for (int i = 0; i < ExpenseCategories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(ExpenseCategories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), newName, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L10n.Get("error.category_exists"));
+            }
+
+            string id = RecordIds.GetId(ExpenseCategories[foundIndex]);
+            string[] newRow = new string[] { newName };
+            ExpenseCategories[foundIndex] = id != null ? RecordIds.WithId(newRow, id) : newRow;
+
+            for (int i = 0; i < Expenses.Count; i++)
+            {
+                string rowId = RecordIds.GetId(Expenses[i]);
+                string[] content = RecordIds.StripId(Expenses[i]);
+                if (content.Length >= 3 && String.Equals((content[2] ?? "").Trim(), oldName, StringComparison.OrdinalIgnoreCase))
+                {
+                    content[2] = newName;
+                    Expenses[i] = rowId != null ? RecordIds.WithId(content, rowId) : content;
+                }
+            }
+        }
+
+        public void DeleteExpenseCategory(string name)
+        {
+            int foundIndex = -1;
+            for (int i = 0; i < ExpenseCategories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(ExpenseCategories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
+                {
+                    foundIndex = i;
+                    break;
+                }
+            }
+            if (foundIndex < 0)
+                throw new InvalidOperationException(L10n.Get("error.category_missing"));
+
+            for (int i = 0; i < Expenses.Count; i++)
+            {
+                string[] content = RecordIds.StripId(Expenses[i]);
+                if (content.Length >= 3 && String.Equals((content[2] ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L10n.Get("error.move_records_from_category"));
+            }
+
+            string deletedId = RecordIds.GetId(ExpenseCategories[foundIndex]);
+            ExpenseCategories.RemoveAt(foundIndex);
+            if (deletedId != null)
+            {
+                if (Deleted == null)
+                    Deleted = new List<Tombstone>();
+                RecordIds.AddTombstone(Deleted, AlfaCodec.ExpenseCategoriesFile, deletedId);
+            }
+        }
+
+        public void AddRepairCategory(string name)
+        {
+            name = ValidateCategoryName(name);
+            for (int i = 0; i < Categories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(Categories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
+            }
+            string[] row = RecordIds.EnsureId(new string[] { name }, RecordIds.PrefixForFile(AlfaCodec.RepairCategoriesFile));
+            Categories.Add(row);
+        }
+
+        public void RenameRepairCategory(string oldName, string newName)
+        {
+            newName = ValidateCategoryName(newName);
+            int foundIndex = -1;
+            for (int i = 0; i < Categories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(Categories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), oldName, StringComparison.OrdinalIgnoreCase))
+                {
+                    foundIndex = i;
+                    break;
+                }
+            }
+            if (foundIndex < 0)
+                throw new InvalidOperationException(L10n.Get("error.category_missing"));
+            if (String.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(L10n.Get("error.same_name"));
+
+            for (int i = 0; i < Categories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(Categories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), newName, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L10n.Get("error.category_exists"));
+            }
+
+            string id = RecordIds.GetId(Categories[foundIndex]);
+            string[] newRow = new string[] { newName };
+            Categories[foundIndex] = id != null ? RecordIds.WithId(newRow, id) : newRow;
+
+            for (int i = 0; i < Repairs.Count; i++)
+            {
+                string rowId = RecordIds.GetId(Repairs[i]);
+                string[] content = RecordIds.StripId(Repairs[i]);
+                if (content.Length >= 4 && String.Equals((content[3] ?? "").Trim(), oldName, StringComparison.OrdinalIgnoreCase))
+                {
+                    content[3] = newName;
+                    Repairs[i] = rowId != null ? RecordIds.WithId(content, rowId) : content;
+                }
+            }
+        }
+
+        public void DeleteRepairCategory(string name)
+        {
+            int foundIndex = -1;
+            for (int i = 0; i < Categories.Count; i++)
+            {
+                string[] c = RecordIds.StripId(Categories[i]);
+                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
+                {
+                    foundIndex = i;
+                    break;
+                }
+            }
+            if (foundIndex < 0)
+                throw new InvalidOperationException(L10n.Get("error.category_missing"));
+
+            for (int i = 0; i < Repairs.Count; i++)
+            {
+                string[] content = RecordIds.StripId(Repairs[i]);
+                if (content.Length >= 4 && String.Equals((content[3] ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(L10n.Get("error.move_records_from_category"));
+            }
+
+            string deletedId = RecordIds.GetId(Categories[foundIndex]);
+            Categories.RemoveAt(foundIndex);
+            if (deletedId != null)
+            {
+                if (Deleted == null)
+                    Deleted = new List<Tombstone>();
+                RecordIds.AddTombstone(Deleted, AlfaCodec.RepairCategoriesFile, deletedId);
+            }
+        }
     }
 }
+
