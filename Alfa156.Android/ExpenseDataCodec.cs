@@ -24,6 +24,11 @@ internal static class ExpenseDataCodec
     internal const string NotesFile = CarNotes.FileName;
     internal const string TripsFile = "trips.dat";
 
+    internal static readonly string[] DefaultRepairCategories =
+    {
+        L10n.Get("service.oil_short"), L10n.Get("service.belt_short"), L10n.Get("category.parts"), L10n.Get("category.fluids"), L10n.Get("category.brakes"), L10n.Get("category.body"), L10n.Get("category.consumables")
+    };
+
     internal static readonly string[] DefaultExpenseCategories =
     {
         L10n.Get("reminder.insurance"), L10n.Get("reminder.inspection"), L10n.Get("category.fines"), L10n.Get("category.wash"), L10n.Get("category.parking"), L10n.Get("label.other")
