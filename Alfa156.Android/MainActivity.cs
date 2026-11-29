@@ -240,7 +240,9 @@ public sealed class MainActivity : Activity
         ImageView logo = new ImageView(this);
         logo.SetImageResource(Resource.Drawable.icon);
         logo.SetScaleType(ImageView.ScaleType.FitCenter);
-        titleRow.AddView(logo, new LinearLayout.LayoutParams(Dp(36), Dp(36)));
+        logo.SetBackgroundColor(AndroidColor.Rgb(255, 255, 255));
+        logo.SetPadding(Dp(4), Dp(4), Dp(4), Dp(4));
+        titleRow.AddView(logo, new LinearLayout.LayoutParams(Dp(38), Dp(38)));
         TextView title = new TextView(this);
         title.Text = "  KiloLedger";
         title.TextSize = 22;
