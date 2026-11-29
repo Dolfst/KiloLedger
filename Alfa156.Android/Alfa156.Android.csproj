@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <ApplicationId>com.kiloledger.app</ApplicationId>
     <ApplicationTitle>KiloLedger</ApplicationTitle>
-    <ApplicationVersion>13903</ApplicationVersion>
-    <ApplicationDisplayVersion>1.39.3</ApplicationDisplayVersion>
+    <ApplicationVersion>13904</ApplicationVersion>
+    <ApplicationDisplayVersion>1.39.4</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
     <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

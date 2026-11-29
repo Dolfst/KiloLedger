@@ -4023,6 +4023,8 @@ public sealed class MainActivity : Activity
                 string displayName = GetDisplayName(uris[i]);
                 if (displayName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     ImportZip(uris[i], staging);
+                else if (displayName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) || displayName.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
+                    ImportXlsx(uris[i], staging);
                 else if (ExpenseDataCodec.IsDataFile(displayName))
                     CopyUriToFile(uris[i], Path.Combine(staging, Path.GetFileName(displayName)));
             }
@@ -4153,6 +4155,21 @@ public sealed class MainActivity : Activity
                     ReceiptStore.ExtractFromZipEntry(entry, destination);
                 }
             }
+        }
+    }
+
+    private void ImportXlsx(Uri uri, string destination)
+    {
+        string tempPath = Path.Combine(CacheDir.AbsolutePath, "import_" + Guid.NewGuid().ToString("N") + ".xlsx");
+        try
+        {
+            CopyUriToFile(uri, tempPath);
+            XlsxExchange.Import(destination, tempPath);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
         }
     }
 
