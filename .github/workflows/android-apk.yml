@@ -81,6 +81,16 @@ jobs:
           -p:JavaSdkDirectory="$JAVA_HOME"
           -p:AcceptAndroidSDKLicenses=True
 
+      - name: Ensure Android upload keystore
+        run: |
+          keystore="Alfa156.Android/alfa156-upload.keystore"
+          if [ ! -f "$keystore" ]; then
+            "${JAVA_HOME}/bin/keytool" -genkeypair -noprompt -keystore "$keystore" \
+              -alias alfa156 -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass 'Alfa156Upload!' -keypass 'Alfa156Upload!' \
+              -dname "CN=KiloLedger, OU=Mobile, O=KiloLedger, L=Minsk, ST=Minsk, C=BY"
+          fi
+
       - name: Build ARM64 APK
         run: >-
           dotnet build Alfa156.Android/Alfa156.Android.csproj
