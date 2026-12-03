@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Text;
 using Android.Content;
 using KiloLedger.Localization;
 using Uri = global::Android.Net.Uri;
