@@ -234,13 +234,19 @@ public sealed partial class MainActivity : Activity
 
     private void CreateLayout()
     {
+        ScrollView mainScroll = new ScrollView(this);
+        mainScroll.LayoutParameters = new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent,
+            ViewGroup.LayoutParams.MatchParent);
+
         LinearLayout root = new LinearLayout(this);
         root.Orientation = Orientation.Vertical;
         root.SetPadding(Dp(12), Dp(8), Dp(12), Dp(4));
         root.SetBackgroundColor(UiTheme.CanvasBackground);
         root.LayoutParameters = new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MatchParent,
-            ViewGroup.LayoutParams.MatchParent);
+            ViewGroup.LayoutParams.WrapContent);
+        mainScroll.AddView(root);
 
         LinearLayout titleRow = UiTheme.NewRow(this);
         titleRow.SetGravity(GravityFlags.CenterVertical);
@@ -337,8 +343,8 @@ public sealed partial class MainActivity : Activity
         recordList.ChoiceMode = ChoiceMode.Single;
         recordList.ItemClick += RecordSelected;
         root.AddView(recordList, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MatchParent, 0, 1));
-        SetContentView(root);
+            ViewGroup.LayoutParams.MatchParent, Dp(360)));
+        SetContentView(mainScroll);
     }
 
     private void ShowDataMenu()
