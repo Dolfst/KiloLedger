@@ -70,7 +70,17 @@
     <Compile Include="ImportWizardForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="DesktopTheme.cs" />
     <Compile Include="MainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.UiShell.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.GridsAndFilters.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.ExchangeAndTools.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="MonthlyChartPanel.cs">

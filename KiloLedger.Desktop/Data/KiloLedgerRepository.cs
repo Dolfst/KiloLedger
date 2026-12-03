@@ -81,46 +81,28 @@ namespace KiloLedger.Desktop.Data
             Fuel = KiloLedgerCodec.ReadRows(Path.Combine(directory, "fuel.dat"));
             Repairs = KiloLedgerCodec.ReadRows(Path.Combine(directory, "repairs.dat"));
             Utilities = KiloLedgerCodec.ReadRows(Path.Combine(directory, "utilities.dat"));
-            string categoriesPath = Path.Combine(directory, KiloLedgerCodec.RepairCategoriesFile);
-            Categories = File.Exists(categoriesPath)
-                ? KiloLedgerCodec.ReadRows(categoriesPath)
-                : new List<string[]>();
-            string expensesPath = Path.Combine(directory, KiloLedgerCodec.ExpensesFile);
-            Expenses = File.Exists(expensesPath)
-                ? KiloLedgerCodec.ReadRows(expensesPath)
-                : new List<string[]>();
-            string expenseCategoriesPath = Path.Combine(directory, KiloLedgerCodec.ExpenseCategoriesFile);
-            ExpenseCategories = File.Exists(expenseCategoriesPath)
-                ? KiloLedgerCodec.ReadRows(expenseCategoriesPath)
-                : new List<string[]>();
+            Categories = ReadOptionalRows(directory, KiloLedgerCodec.RepairCategoriesFile);
+            Expenses = ReadOptionalRows(directory, KiloLedgerCodec.ExpensesFile);
+            ExpenseCategories = ReadOptionalRows(directory, KiloLedgerCodec.ExpenseCategoriesFile);
             string settingsPath = Path.Combine(directory, KiloLedgerCodec.SettingsFile);
             Settings = File.Exists(settingsPath)
                 ? KiloLedgerCodec.ReadRows(settingsPath)
                 : ToSettings.ToRows(new ToIntervals());
-            string carsMetaPath = Path.Combine(directory, KiloLedgerCodec.CarsMetaFile);
-            CarsMetaRows = File.Exists(carsMetaPath)
-                ? KiloLedgerCodec.ReadRows(carsMetaPath)
-                : new List<string[]>();
-            string templatesPath = Path.Combine(directory, KiloLedgerCodec.TemplatesFile);
-            TemplatesRows = File.Exists(templatesPath)
-                ? KiloLedgerCodec.ReadRows(templatesPath)
-                : new List<string[]>();
-            string remindersPath = Path.Combine(directory, KiloLedgerCodec.RemindersFile);
-            RemindersRows = File.Exists(remindersPath)
-                ? KiloLedgerCodec.ReadRows(remindersPath)
-                : new List<string[]>();
-            string notesPath = Path.Combine(directory, KiloLedgerCodec.NotesFile);
-            NotesRows = File.Exists(notesPath)
-                ? KiloLedgerCodec.ReadRows(notesPath)
-                : new List<string[]>();
-            string tripsPath = Path.Combine(directory, KiloLedgerCodec.TripsFile);
-            TripsRows = File.Exists(tripsPath)
-                ? KiloLedgerCodec.ReadRows(tripsPath)
-                : new List<string[]>();
+            CarsMetaRows = ReadOptionalRows(directory, KiloLedgerCodec.CarsMetaFile);
+            TemplatesRows = ReadOptionalRows(directory, KiloLedgerCodec.TemplatesFile);
+            RemindersRows = ReadOptionalRows(directory, KiloLedgerCodec.RemindersFile);
+            NotesRows = ReadOptionalRows(directory, KiloLedgerCodec.NotesFile);
+            TripsRows = ReadOptionalRows(directory, KiloLedgerCodec.TripsFile);
             Deleted = RecordIds.ReadTombstones(directory);
             EnsureCategoriesFromRepairs();
             EnsureExpenseCategoriesFromExpenses();
             DirectoryPath = directory;
+        }
+
+        private static List<string[]> ReadOptionalRows(string directory, string fileName)
+        {
+            string path = Path.Combine(directory, fileName);
+            return File.Exists(path) ? KiloLedgerCodec.ReadRows(path) : new List<string[]>();
         }
 
         public void LoadZip(string zipPath, string extractDirectory)
@@ -146,18 +128,18 @@ namespace KiloLedger.Desktop.Data
             KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.ExpensesFile), Expenses);
             KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.ExpenseCategoriesFile), ExpenseCategories);
             KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.SettingsFile), Settings);
-            KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.CarsMetaFile),
-                CarsMetaRows ?? new List<string[]>());
-            KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.TemplatesFile),
-                TemplatesRows ?? new List<string[]>());
-            KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.RemindersFile),
-                RemindersRows ?? new List<string[]>());
-            KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.NotesFile),
-                NotesRows ?? new List<string[]>());
-            KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, KiloLedgerCodec.TripsFile),
-                TripsRows ?? new List<string[]>());
+            SaveOptionalRows(KiloLedgerCodec.CarsMetaFile, CarsMetaRows);
+            SaveOptionalRows(KiloLedgerCodec.TemplatesFile, TemplatesRows);
+            SaveOptionalRows(KiloLedgerCodec.RemindersFile, RemindersRows);
+            SaveOptionalRows(KiloLedgerCodec.NotesFile, NotesRows);
+            SaveOptionalRows(KiloLedgerCodec.TripsFile, TripsRows);
             RecordIds.WriteTombstones(DirectoryPath, Deleted ?? new List<Tombstone>());
             KiloLedgerCodec.ValidateDirectory(DirectoryPath);
+        }
+
+        private void SaveOptionalRows(string fileName, List<string[]> rows)
+        {
+            KiloLedgerCodec.SaveRows(Path.Combine(DirectoryPath, fileName), rows ?? new List<string[]>());
         }
 
         private string BuildSnapshotJson()
@@ -315,67 +297,46 @@ namespace KiloLedger.Desktop.Data
 
         private void EnsureCategoriesFromRepairs()
         {
-            Dictionary<string, string> known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < Categories.Count; i++)
-            {
-                if (Categories[i].Length == 0)
-                    continue;
-                string name = Categories[i][0].Trim();
-                if (name.Length == 0)
-                    continue;
-                if (!known.ContainsKey(name))
-                    known[name] = name;
-            }
-
-            for (int i = 0; i < Repairs.Count; i++)
-            {
-                string[] content = RecordIds.StripId(Repairs[i]);
-                if (content.Length < 4)
-                    continue;
-                string category = (content[3] ?? "").Trim();
-                if (category.Length == 0 || known.ContainsKey(category))
-                    continue;
-                known[category] = category;
-                Categories.Add(new string[] { category });
-            }
-
-            if (Categories.Count == 0)
-            {
-                for (int i = 0; i < KiloLedgerCodec.DefaultRepairCategories.Length; i++)
-                    Categories.Add(new string[] { KiloLedgerCodec.DefaultRepairCategories[i] });
-            }
+            EnsureCategoriesFromRecords(Categories, Repairs, 3, KiloLedgerCodec.DefaultRepairCategories);
         }
 
         private void EnsureExpenseCategoriesFromExpenses()
         {
+            EnsureCategoriesFromRecords(ExpenseCategories, Expenses, 2, KiloLedgerCodec.DefaultExpenseCategories);
+        }
+
+        private static void EnsureCategoriesFromRecords(
+            List<string[]> categories,
+            List<string[]> records,
+            int recordCategoryColumn,
+            string[] defaults)
+        {
             Dictionary<string, string> known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < ExpenseCategories.Count; i++)
+            for (int i = 0; i < categories.Count; i++)
             {
-                if (ExpenseCategories[i].Length == 0)
+                if (categories[i].Length == 0)
                     continue;
-                string name = ExpenseCategories[i][0].Trim();
-                if (name.Length == 0)
-                    continue;
-                if (!known.ContainsKey(name))
+                string name = categories[i][0].Trim();
+                if (name.Length > 0 && !known.ContainsKey(name))
                     known[name] = name;
             }
 
-            for (int i = 0; i < Expenses.Count; i++)
+            for (int i = 0; i < records.Count; i++)
             {
-                string[] content = RecordIds.StripId(Expenses[i]);
-                if (content.Length < 3)
+                string[] content = RecordIds.StripId(records[i]);
+                if (content.Length <= recordCategoryColumn)
                     continue;
-                string category = (content[2] ?? "").Trim();
+                string category = (content[recordCategoryColumn] ?? "").Trim();
                 if (category.Length == 0 || known.ContainsKey(category))
                     continue;
                 known[category] = category;
-                ExpenseCategories.Add(new string[] { category });
+                categories.Add(new string[] { category });
             }
 
-            if (ExpenseCategories.Count == 0)
+            if (categories.Count == 0)
             {
-                for (int i = 0; i < KiloLedgerCodec.DefaultExpenseCategories.Length; i++)
-                    ExpenseCategories.Add(new string[] { KiloLedgerCodec.DefaultExpenseCategories[i] });
+                for (int i = 0; i < defaults.Length; i++)
+                    categories.Add(new string[] { defaults[i] });
             }
         }
 
@@ -632,173 +593,113 @@ namespace KiloLedger.Desktop.Data
 
         public void AddExpenseCategory(string name)
         {
-            name = ValidateCategoryName(name);
-            for (int i = 0; i < ExpenseCategories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(ExpenseCategories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
-            }
-            string[] row = RecordIds.EnsureId(new string[] { name }, RecordIds.PrefixForFile(KiloLedgerCodec.ExpenseCategoriesFile));
-            ExpenseCategories.Add(row);
+            AddCategoryCore(ExpenseCategories, KiloLedgerCodec.ExpenseCategoriesFile, name);
         }
 
         public void RenameExpenseCategory(string oldName, string newName)
         {
-            newName = ValidateCategoryName(newName);
-            int foundIndex = -1;
-            for (int i = 0; i < ExpenseCategories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(ExpenseCategories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), oldName, StringComparison.OrdinalIgnoreCase))
-                {
-                    foundIndex = i;
-                    break;
-                }
-            }
-            if (foundIndex < 0)
-                throw new InvalidOperationException(L10n.Get("error.category_missing"));
-            if (String.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException(L10n.Get("error.same_name"));
-
-            for (int i = 0; i < ExpenseCategories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(ExpenseCategories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), newName, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(L10n.Get("error.category_exists"));
-            }
-
-            string id = RecordIds.GetId(ExpenseCategories[foundIndex]);
-            string[] newRow = new string[] { newName };
-            ExpenseCategories[foundIndex] = id != null ? RecordIds.WithId(newRow, id) : newRow;
-
-            for (int i = 0; i < Expenses.Count; i++)
-            {
-                string rowId = RecordIds.GetId(Expenses[i]);
-                string[] content = RecordIds.StripId(Expenses[i]);
-                if (content.Length >= 3 && String.Equals((content[2] ?? "").Trim(), oldName, StringComparison.OrdinalIgnoreCase))
-                {
-                    content[2] = newName;
-                    Expenses[i] = rowId != null ? RecordIds.WithId(content, rowId) : content;
-                }
-            }
+            RenameCategoryCore(ExpenseCategories, oldName, newName, Expenses, 2);
         }
 
         public void DeleteExpenseCategory(string name)
         {
-            int foundIndex = -1;
-            for (int i = 0; i < ExpenseCategories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(ExpenseCategories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
-                {
-                    foundIndex = i;
-                    break;
-                }
-            }
-            if (foundIndex < 0)
-                throw new InvalidOperationException(L10n.Get("error.category_missing"));
-
-            for (int i = 0; i < Expenses.Count; i++)
-            {
-                string[] content = RecordIds.StripId(Expenses[i]);
-                if (content.Length >= 3 && String.Equals((content[2] ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(L10n.Get("error.move_records_from_category"));
-            }
-
-            string deletedId = RecordIds.GetId(ExpenseCategories[foundIndex]);
-            ExpenseCategories.RemoveAt(foundIndex);
-            if (deletedId != null)
-            {
-                if (Deleted == null)
-                    Deleted = new List<Tombstone>();
-                RecordIds.AddTombstone(Deleted, KiloLedgerCodec.ExpenseCategoriesFile, deletedId);
-            }
+            DeleteCategoryCore(ExpenseCategories, KiloLedgerCodec.ExpenseCategoriesFile, name, Expenses, 2);
         }
 
         public void AddRepairCategory(string name)
         {
-            name = ValidateCategoryName(name);
-            for (int i = 0; i < Categories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(Categories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
-            }
-            string[] row = RecordIds.EnsureId(new string[] { name }, RecordIds.PrefixForFile(KiloLedgerCodec.RepairCategoriesFile));
-            Categories.Add(row);
+            AddCategoryCore(Categories, KiloLedgerCodec.RepairCategoriesFile, name);
         }
 
         public void RenameRepairCategory(string oldName, string newName)
         {
-            newName = ValidateCategoryName(newName);
-            int foundIndex = -1;
-            for (int i = 0; i < Categories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(Categories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), oldName, StringComparison.OrdinalIgnoreCase))
-                {
-                    foundIndex = i;
-                    break;
-                }
-            }
-            if (foundIndex < 0)
-                throw new InvalidOperationException(L10n.Get("error.category_missing"));
-            if (String.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException(L10n.Get("error.same_name"));
-
-            for (int i = 0; i < Categories.Count; i++)
-            {
-                string[] c = RecordIds.StripId(Categories[i]);
-                if (c.Length > 0 && String.Equals(c[0].Trim(), newName, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException(L10n.Get("error.category_exists"));
-            }
-
-            string id = RecordIds.GetId(Categories[foundIndex]);
-            string[] newRow = new string[] { newName };
-            Categories[foundIndex] = id != null ? RecordIds.WithId(newRow, id) : newRow;
-
-            for (int i = 0; i < Repairs.Count; i++)
-            {
-                string rowId = RecordIds.GetId(Repairs[i]);
-                string[] content = RecordIds.StripId(Repairs[i]);
-                if (content.Length >= 4 && String.Equals((content[3] ?? "").Trim(), oldName, StringComparison.OrdinalIgnoreCase))
-                {
-                    content[3] = newName;
-                    Repairs[i] = rowId != null ? RecordIds.WithId(content, rowId) : content;
-                }
-            }
+            RenameCategoryCore(Categories, oldName, newName, Repairs, 3);
         }
 
         public void DeleteRepairCategory(string name)
         {
-            int foundIndex = -1;
-            for (int i = 0; i < Categories.Count; i++)
+            DeleteCategoryCore(Categories, KiloLedgerCodec.RepairCategoriesFile, name, Repairs, 3);
+        }
+
+        private static int FindCategoryIndex(List<string[]> categories, string name)
+        {
+            for (int i = 0; i < categories.Count; i++)
             {
-                string[] c = RecordIds.StripId(Categories[i]);
+                string[] c = RecordIds.StripId(categories[i]);
                 if (c.Length > 0 && String.Equals(c[0].Trim(), name, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return -1;
+        }
+
+        private static void AddCategoryCore(List<string[]> categories, string fileName, string name)
+        {
+            name = ValidateCategoryName(name);
+            if (FindCategoryIndex(categories, name) >= 0)
+                throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
+            string[] row = RecordIds.EnsureId(new string[] { name }, RecordIds.PrefixForFile(fileName));
+            categories.Add(row);
+        }
+
+        private static void RenameCategoryCore(
+            List<string[]> categories,
+            string oldName,
+            string newName,
+            List<string[]> records,
+            int recordCategoryColumn)
+        {
+            newName = ValidateCategoryName(newName);
+            int foundIndex = FindCategoryIndex(categories, oldName);
+            if (foundIndex < 0)
+                throw new InvalidOperationException(L10n.Get("error.category_missing"));
+            if (String.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(L10n.Get("error.same_name"));
+            if (FindCategoryIndex(categories, newName) >= 0)
+                throw new InvalidOperationException(L10n.Get("error.category_exists"));
+
+            string id = RecordIds.GetId(categories[foundIndex]);
+            string[] newRow = new string[] { newName };
+            categories[foundIndex] = id != null ? RecordIds.WithId(newRow, id) : newRow;
+
+            for (int i = 0; i < records.Count; i++)
+            {
+                string rowId = RecordIds.GetId(records[i]);
+                string[] content = RecordIds.StripId(records[i]);
+                if (content.Length > recordCategoryColumn &&
+                    String.Equals((content[recordCategoryColumn] ?? "").Trim(), oldName, StringComparison.OrdinalIgnoreCase))
                 {
-                    foundIndex = i;
-                    break;
+                    content[recordCategoryColumn] = newName;
+                    records[i] = rowId != null ? RecordIds.WithId(content, rowId) : content;
                 }
             }
+        }
+
+        private void DeleteCategoryCore(
+            List<string[]> categories,
+            string fileName,
+            string name,
+            List<string[]> records,
+            int recordCategoryColumn)
+        {
+            int foundIndex = FindCategoryIndex(categories, name);
             if (foundIndex < 0)
                 throw new InvalidOperationException(L10n.Get("error.category_missing"));
 
-            for (int i = 0; i < Repairs.Count; i++)
+            for (int i = 0; i < records.Count; i++)
             {
-                string[] content = RecordIds.StripId(Repairs[i]);
-                if (content.Length >= 4 && String.Equals((content[3] ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))
+                string[] content = RecordIds.StripId(records[i]);
+                if (content.Length > recordCategoryColumn &&
+                    String.Equals((content[recordCategoryColumn] ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException(L10n.Get("error.move_records_from_category"));
             }
 
-            string deletedId = RecordIds.GetId(Categories[foundIndex]);
-            Categories.RemoveAt(foundIndex);
+            string deletedId = RecordIds.GetId(categories[foundIndex]);
+            categories.RemoveAt(foundIndex);
             if (deletedId != null)
             {
                 if (Deleted == null)
                     Deleted = new List<Tombstone>();
-                RecordIds.AddTombstone(Deleted, KiloLedgerCodec.RepairCategoriesFile, deletedId);
+                RecordIds.AddTombstone(Deleted, fileName, deletedId);
             }
         }
     }

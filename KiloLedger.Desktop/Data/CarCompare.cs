@@ -70,8 +70,8 @@ namespace KiloLedger.Desktop.Data
                     if (lastFull.TryGetValue(car, out prev))
                     {
                         decimal prevKm, curKm, liters;
-                        if (TryNumber(prev[2], out prevKm) && TryNumber(content[2], out curKm) &&
-                            TryNumber(content[3], out liters) && curKm > prevKm && liters > 0)
+                        if (KiloLedgerCodec.TryNumber(prev[2], out prevKm) && KiloLedgerCodec.TryNumber(content[2], out curKm) &&
+                            KiloLedgerCodec.TryNumber(content[3], out liters) && curKm > prevKm && liters > 0)
                         {
                             s.FullTankLiters += liters;
                             s.FullTankDistance += curKm - prevKm;
@@ -171,7 +171,7 @@ namespace KiloLedger.Desktop.Data
         private static void AddKm(Stats s, string value)
         {
             decimal km;
-            if (!TryNumber(value, out km) || km < 0)
+            if (!KiloLedgerCodec.TryNumber(value, out km) || km < 0)
                 return;
             s.CurrentKm = Math.Max(s.CurrentKm, km);
             s.MinKm = Math.Min(s.MinKm, km);
@@ -193,20 +193,15 @@ namespace KiloLedger.Desktop.Data
             if (byDate != 0)
                 return byDate;
             decimal kmA, kmB;
-            TryNumber(ca.Length > 2 ? ca[2] : "", out kmA);
-            TryNumber(cb.Length > 2 ? cb[2] : "", out kmB);
+            KiloLedgerCodec.TryNumber(ca.Length > 2 ? ca[2] : "", out kmA);
+            KiloLedgerCodec.TryNumber(cb.Length > 2 ? cb[2] : "", out kmB);
             return kmA.CompareTo(kmB);
-        }
-
-        private static bool TryNumber(string value, out decimal number)
-        {
-            return Decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out number);
         }
 
         private static decimal NumberOrZero(string value)
         {
             decimal n;
-            return TryNumber(value, out n) ? n : 0;
+            return KiloLedgerCodec.TryNumber(value, out n) ? n : 0;
         }
     }
 }
