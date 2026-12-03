@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Alfa156.Localization;
+using KiloLedger.Localization;
 
-namespace Alfa156.Android;
+namespace KiloLedger.Android;
 
 internal static class DengiFormat
 {

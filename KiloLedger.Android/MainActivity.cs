@@ -234,13 +234,16 @@ public sealed class MainActivity : Activity
         root.Orientation = Orientation.Vertical;
         root.SetPadding(Dp(12), Dp(8), Dp(12), Dp(4));
         root.SetBackgroundColor(AndroidColor.Rgb(245, 247, 250));
+        root.LayoutParameters = new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent,
+            ViewGroup.LayoutParams.MatchParent);
 
         LinearLayout titleRow = NewRow();
         titleRow.SetGravity(GravityFlags.CenterVertical);
         ImageView logo = new ImageView(this);
-        logo.SetImageResource(Resource.Drawable.icon);
+        logo.SetImageResource(Resource.Drawable.brand_logo);
         logo.SetScaleType(ImageView.ScaleType.FitCenter);
-        titleRow.AddView(logo, new LinearLayout.LayoutParams(Dp(36), Dp(36)));
+        titleRow.AddView(logo, new LinearLayout.LayoutParams(Dp(38), Dp(38)));
         TextView title = new TextView(this);
         title.Text = "  KiloLedger";
         title.TextSize = 22;
@@ -1954,7 +1957,7 @@ public sealed class MainActivity : Activity
 
     private string LastCarMileage(string car)
     {
-        decimal best = LastKnownMileage(car, null, -1);
+        decimal best = LatestKnownMileage(car);
         return best < 0 ? "" : best.ToString(CultureInfo.InvariantCulture);
     }
 
@@ -1995,22 +1998,64 @@ public sealed class MainActivity : Activity
         // Empty optional repair mileage — skip checks.
         if (fileName == "repairs.dat" && (values[2] ?? "").Trim().Length == 0)
             return null;
-        decimal last = LastKnownMileage(car, fileName, excludeIndex);
-        return FormatMileageWarning(newKm, last);
+        DateTime targetDate;
+        if (!TryParseMileageDate(values[0], out targetDate))
+            return null;
+        decimal prevKm;
+        decimal nextKm;
+        FindMileageNeighbors(car, targetDate, fileName, excludeIndex, excludeIndex < 0,
+            out prevKm, out nextKm);
+        return FormatMileageWarning(newKm, prevKm, nextKm);
     }
 
-    private decimal LastKnownMileage(string car, string excludeFile, int excludeIndex)
+    private decimal LatestKnownMileage(string car)
     {
-        decimal best = -1;
-        RememberLatestMileage(ExpenseDataStore.Load(DataDirectory, "fuel.dat"), car, 2,
-            excludeFile == "fuel.dat" ? excludeIndex : -1, ref best);
-        RememberLatestMileage(ExpenseDataStore.Load(DataDirectory, "repairs.dat"), car, 2,
-            excludeFile == "repairs.dat" ? excludeIndex : -1, ref best);
-        return best;
+        DateTime bestDate = DateTime.MinValue;
+        decimal bestKm = -1;
+        ScanLatestMileage(ExpenseDataStore.Load(DataDirectory, "fuel.dat"), car, 2, ref bestDate, ref bestKm);
+        ScanLatestMileage(ExpenseDataStore.Load(DataDirectory, "repairs.dat"), car, 2, ref bestDate, ref bestKm);
+        return bestKm;
     }
 
-    private static void RememberLatestMileage(List<string[]> rows, string car, int mileageIndex,
-        int excludeIndex, ref decimal best)
+    private static void ScanLatestMileage(List<string[]> rows, string car, int mileageIndex,
+        ref DateTime bestDate, ref decimal bestKm)
+    {
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Length <= mileageIndex || rows[i][1] != car)
+                continue;
+            decimal mileage;
+            if (!TryNumber(rows[i][mileageIndex], out mileage) || mileage < 0)
+                continue;
+            DateTime date;
+            if (!TryParseMileageDate(rows[i][0], out date))
+                date = DateTime.MinValue;
+            if (bestKm < 0 || date > bestDate || (date == bestDate && mileage > bestKm))
+            {
+                bestDate = date;
+                bestKm = mileage;
+            }
+        }
+    }
+
+    private void FindMileageNeighbors(string car, DateTime targetDate, string excludeFile,
+        int excludeIndex, bool includeSameDateAsPrev, out decimal prevKm, out decimal nextKm)
+    {
+        DateTime bestPrevDate = DateTime.MinValue;
+        DateTime bestNextDate = DateTime.MaxValue;
+        prevKm = -1;
+        nextKm = -1;
+        ScanMileageNeighbors(ExpenseDataStore.Load(DataDirectory, "fuel.dat"), car, 2, targetDate,
+            excludeFile == "fuel.dat" ? excludeIndex : -1, includeSameDateAsPrev,
+            ref bestPrevDate, ref prevKm, ref bestNextDate, ref nextKm);
+        ScanMileageNeighbors(ExpenseDataStore.Load(DataDirectory, "repairs.dat"), car, 2, targetDate,
+            excludeFile == "repairs.dat" ? excludeIndex : -1, includeSameDateAsPrev,
+            ref bestPrevDate, ref prevKm, ref bestNextDate, ref nextKm);
+    }
+
+    private static void ScanMileageNeighbors(List<string[]> rows, string car, int mileageIndex,
+        DateTime targetDate, int excludeIndex, bool includeSameDateAsPrev,
+        ref DateTime bestPrevDate, ref decimal prevKm, ref DateTime bestNextDate, ref decimal nextKm)
     {
         for (int i = 0; i < rows.Count; i++)
         {
@@ -2018,23 +2063,53 @@ public sealed class MainActivity : Activity
                 continue;
             if (rows[i].Length <= mileageIndex || rows[i][1] != car)
                 continue;
+            DateTime otherDate;
+            if (!TryParseMileageDate(rows[i][0], out otherDate))
+                continue;
             decimal mileage;
             if (!TryNumber(rows[i][mileageIndex], out mileage) || mileage < 0)
                 continue;
-            if (mileage >= best)
-                best = mileage;
+            if (otherDate < targetDate || (includeSameDateAsPrev && otherDate == targetDate))
+            {
+                if (prevKm < 0 || otherDate > bestPrevDate || (otherDate == bestPrevDate && mileage > prevKm))
+                {
+                    bestPrevDate = otherDate;
+                    prevKm = mileage;
+                }
+            }
+            else if (otherDate > targetDate)
+            {
+                if (nextKm < 0 || otherDate < bestNextDate || (otherDate == bestNextDate && mileage < nextKm))
+                {
+                    bestNextDate = otherDate;
+                    nextKm = mileage;
+                }
+            }
         }
     }
 
-    private static string FormatMileageWarning(decimal newKm, decimal lastKnown)
+    private static bool TryParseMileageDate(string text, out DateTime date)
     {
-        if (lastKnown < 0)
-            return null;
-        string x = lastKnown.ToString("0.##", CultureInfo.InvariantCulture);
-        if (newKm < lastKnown)
-            return L10n.Get("warn.odometer_lower_open") + x + L10n.Get("confirm.save_anyway_suffix");
-        if (newKm - lastKnown > 5000m)
-            return L10n.Get("warn.odometer_jump_open") + x +
+        date = DateTime.MinValue;
+        if (String.IsNullOrEmpty(text))
+            return false;
+        return DateTime.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out date);
+    }
+
+    private static string FormatMileageWarning(decimal newKm, decimal prevKm, decimal nextKm)
+    {
+        if (prevKm >= 0 && newKm < prevKm)
+            return L10n.Get("warn.odometer_lower_open") +
+                prevKm.ToString("0.##", CultureInfo.InvariantCulture) +
+                L10n.Get("confirm.save_anyway_suffix");
+        if (nextKm >= 0 && newKm > nextKm)
+            return L10n.Get("warn.odometer_higher_than_next_open") +
+                nextKm.ToString("0.##", CultureInfo.InvariantCulture) +
+                L10n.Get("confirm.save_anyway_suffix");
+        if (prevKm >= 0 && newKm - prevKm > 5000m)
+            return L10n.Get("warn.odometer_jump_open") +
+                prevKm.ToString("0.##", CultureInfo.InvariantCulture) +
                 L10n.Get("confirm.save_anyway_suffix");
         return null;
     }
@@ -3139,6 +3214,93 @@ public sealed class MainActivity : Activity
             .Show();
     }
 
+    private void ManageExpenseCategories()
+    {
+        if (!IsCompleteData(DataDirectory))
+        {
+            ShowMessage(L10n.Get("error.import_kpk_first"));
+            return;
+        }
+        List<string> categories = ExpenseDataStore.LoadExpenseCategories(DataDirectory);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            .SetTitle(L10n.Get("title.expense_categories"))
+            .SetPositiveButton(L10n.Get("button.close"), delegate { })
+            .SetNeutralButton(L10n.Get("button.add"), delegate { AddExpenseCategory(); });
+        if (categories.Count > 0)
+        {
+            string[] names = categories.ToArray();
+            builder.SetItems(names, delegate(object sender, DialogClickEventArgs e)
+            {
+                ShowExpenseCategoryActions(names[e.Which]);
+            });
+        }
+        builder.Show();
+    }
+
+    private void ShowExpenseCategoryActions(string name)
+    {
+        new AlertDialog.Builder(this)
+            .SetTitle(name)
+            .SetItems(new string[] { L10n.Get("button.rename"), L10n.Get("button.delete") },
+                delegate(object sender, DialogClickEventArgs e)
+                {
+                    if (e.Which == 0)
+                        RenameExpenseCategory(name);
+                    else
+                        ConfirmDeleteExpenseCategory(name);
+                })
+            .Show();
+    }
+
+    private void AddExpenseCategory()
+    {
+        RenderEditor(L10n.Get("title.new_category"), new List<EditorField>
+        {
+            EditorField.Text(L10n.Get("label.name"), "", true)
+        }, delegate(string[] values)
+        {
+            ExpenseDataStore.AddExpenseCategory(DataDirectory, values[0]);
+            RefreshRecords();
+        });
+    }
+
+    private void RenameExpenseCategory(string oldName)
+    {
+        RenderEditor(L10n.Get("title.rename_category"), new List<EditorField>
+        {
+            EditorField.Text(L10n.Get("label.new_name"), oldName, true)
+        }, delegate(string[] values)
+        {
+            ExpenseDataStore.RenameExpenseCategory(DataDirectory, oldName, values[0]);
+            if (filterCategory == oldName)
+                filterCategory = values[0].Trim();
+            RefreshRecords();
+        });
+    }
+
+    private void ConfirmDeleteExpenseCategory(string name)
+    {
+        new AlertDialog.Builder(this)
+            .SetTitle(L10n.Get("confirm.delete_category"))
+            .SetMessage(L10n.Get("error.move_records_no_delete"))
+            .SetNegativeButton(L10n.Get("button.cancel"), delegate { })
+            .SetPositiveButton(L10n.Get("button.delete"), delegate
+            {
+                try
+                {
+                    ExpenseDataStore.DeleteExpenseCategory(DataDirectory, name);
+                    if (filterCategory == name)
+                        filterCategory = AllCategories;
+                    RefreshRecords();
+                }
+                catch (Exception ex)
+                {
+                    ShowMessage((L10n.Get("error.delete_category_failed") + " ") + ex.Message);
+                }
+            })
+            .Show();
+    }
+
     private void ResetSectionFilter()
     {
         if (selectedSection == Fuel)
@@ -3951,6 +4113,8 @@ public sealed class MainActivity : Activity
                 string displayName = GetDisplayName(uris[i]);
                 if (displayName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     ImportZip(uris[i], staging);
+                else if (displayName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) || displayName.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
+                    ImportXlsx(uris[i], staging);
                 else if (ExpenseDataCodec.IsDataFile(displayName))
                     CopyUriToFile(uris[i], Path.Combine(staging, Path.GetFileName(displayName)));
             }
@@ -4081,6 +4245,21 @@ public sealed class MainActivity : Activity
                     ReceiptStore.ExtractFromZipEntry(entry, destination);
                 }
             }
+        }
+    }
+
+    private void ImportXlsx(Uri uri, string destination)
+    {
+        string tempPath = Path.Combine(CacheDir.AbsolutePath, "import_" + Guid.NewGuid().ToString("N") + ".xlsx");
+        try
+        {
+            CopyUriToFile(uri, tempPath);
+            XlsxExchange.Import(destination, tempPath);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
         }
     }
 
@@ -4626,7 +4805,7 @@ public sealed class MainActivity : Activity
 
     private void ShowAbout()
     {
-        string version = "1.39.3";
+        string version = "1.39.4";
         try
         {
             var info = PackageManager.GetPackageInfo(PackageName, 0);
@@ -4647,7 +4826,7 @@ public sealed class MainActivity : Activity
                 ("\n" + L10n.Get("onboarding.chart_feature")) +
                 ("\n" + L10n.Get("onboarding.receipts_feature")) +
                 ("\n" + L10n.Get("onboarding.full_tank_feature")) +
-                ("\n\n" + L10n.Get("about.website_label") + "\nhttps://github.com/Dolfst/alfa") +
+                ("\n\n" + L10n.Get("about.website_label") + "\nhttps://github.com/Dolfst/KiloLedger") +
                 ("\n\n" + L10n.Get("about.support_hint")) +
                 ("\n" + L10n.Get("button.support_boosty") + "\n" + BoostySupportUrl))
             .SetNeutralButton(L10n.Get("button.support_boosty"), delegate
@@ -4930,85 +5109,6 @@ public sealed class MainActivity : Activity
         }
     }
 
-    private void ManageExpenseCategories()
-    {
-        List<string> categories = ExpenseDataStore.LoadExpenseCategories(DataDirectory);
-        List<string> labels = new List<string>();
-        labels.Add(L10n.Get("title.add_category"));
-        if (categories.Count > 0)
-        {
-            labels.Add(L10n.Get("title.rename_category"));
-            labels.Add(L10n.Get("title.delete_category"));
-        }
-        new AlertDialog.Builder(this)
-            .SetTitle(L10n.Get("title.expense_categories"))
-            .SetItems(labels.ToArray(), (sender, args) =>
-            {
-                if (args.Which == 0)
-                    PromptAddExpenseCategory();
-                else if (args.Which == 1)
-                    PromptRenameExpenseCategory();
-                else if (args.Which == 2)
-                    PromptDeleteExpenseCategory();
-            })
-            .SetNegativeButton(L10n.Get("button.close"), delegate { })
-            .Show();
-    }
-
-    private void PromptAddExpenseCategory()
-    {
-        RenderEditor(L10n.Get("title.new_expense_category"), new List<EditorField>
-        {
-            EditorField.Text(L10n.Get("label.name"), "", true)
-        }, delegate(string[] values)
-        {
-            ExpenseDataStore.AddExpenseCategory(DataDirectory, values[0]);
-            RefreshRecords();
-        }, false);
-    }
-
-    private void PromptRenameExpenseCategory()
-    {
-        List<string> categories = ExpenseDataStore.LoadExpenseCategories(DataDirectory);
-        RenderEditor(L10n.Get("title.rename_expense_category"), new List<EditorField>
-        {
-            EditorField.Option(L10n.Get("label.category"), categories[0], categories.ToArray(), true),
-            EditorField.Text(L10n.Get("label.new_name"), "", true)
-        }, delegate(string[] values)
-        {
-            ExpenseDataStore.RenameExpenseCategory(DataDirectory, values[0], values[1]);
-            RefreshRecords();
-        }, false);
-    }
-
-    private void PromptDeleteExpenseCategory()
-    {
-        List<string> categories = ExpenseDataStore.LoadExpenseCategories(DataDirectory);
-        RenderEditor(L10n.Get("title.delete_expense_category"), new List<EditorField>
-        {
-            EditorField.Option(L10n.Get("label.category"), categories[0], categories.ToArray(), true)
-        }, delegate(string[] values)
-        {
-            new AlertDialog.Builder(this)
-                .SetTitle(L10n.Get("confirm.delete_category"))
-                .SetMessage(L10n.Get("error.move_records_no_delete"))
-                .SetPositiveButton(L10n.Get("button.delete"), delegate
-                {
-                    try
-                    {
-                        ExpenseDataStore.DeleteExpenseCategory(DataDirectory, values[0]);
-                        RefreshRecords();
-                    }
-                    catch (Exception ex)
-                    {
-                        ShowMessage((L10n.Get("error.delete_category_failed") + " ") + ex.Message);
-                    }
-                })
-                .SetNegativeButton(L10n.Get("button.cancel"), delegate { })
-                .Show();
-        }, false);
-    }
-
     private void EditToIntervals()
     {
         ToIntervals values = ToSettings.Load(DataDirectory);
@@ -5132,7 +5232,7 @@ public sealed class MainActivity : Activity
         string token = ToSettings.GetOrCreateSnapshotDeviceToken(DataDirectory);
         string created = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",
             CultureInfo.InvariantCulture);
-        string version = "1.39.3";
+        string version = "1.39.4";
         try
         {
             var info = PackageManager.GetPackageInfo(PackageName, 0);

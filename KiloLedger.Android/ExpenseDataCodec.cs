@@ -24,6 +24,11 @@ internal static class ExpenseDataCodec
     internal const string NotesFile = CarNotes.FileName;
     internal const string TripsFile = "trips.dat";
 
+    internal static readonly string[] DefaultRepairCategories =
+    {
+        L10n.Get("service.oil_short"), L10n.Get("service.belt_short"), L10n.Get("category.parts"), L10n.Get("category.fluids"), L10n.Get("category.brakes"), L10n.Get("category.body"), L10n.Get("category.consumables")
+    };
+
     internal static readonly string[] DefaultExpenseCategories =
     {
         L10n.Get("reminder.insurance"), L10n.Get("reminder.inspection"), L10n.Get("category.fines"), L10n.Get("category.wash"), L10n.Get("category.parking"), L10n.Get("label.other")
@@ -411,4 +416,70 @@ internal static class ExpenseDataCodec
         result.Sort(StringComparer.OrdinalIgnoreCase);
         return result.ToArray();
     }
+
+    internal static bool TryNumber(string text, out decimal value)
+    {
+        value = 0;
+        string raw = (text ?? "").Trim();
+        if (raw.Length == 0)
+            return false;
+        raw = raw.Replace(',', '.');
+        int dotCount = 0;
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char c = raw[i];
+            if (c == '.') dotCount++;
+            else if (c < '0' || c > '9')
+            {
+                if (i == 0 && (c == '-' || c == '+')) continue;
+                return false;
+            }
+        }
+        if (dotCount > 1)
+            return false;
+        return Decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+    }
+
+    internal static string FormatNumber(string text)
+    {
+        decimal value;
+        if (!TryNumber(text, out value))
+            return (text ?? "").Trim();
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    internal static string NormalizeDate(string text)
+    {
+        string value = (text ?? "").Trim();
+        if (value.Length == 0)
+            return value;
+
+        DateTime date;
+        string[] formats = new string[]
+        {
+            "yyyy-MM-dd", "dd.MM.yyyy", "dd/MM/yyyy", "d.M.yyyy", "yyyy/MM/dd",
+            "dd-MM-yyyy", "M/d/yyyy", "d/M/yyyy"
+        };
+        if (DateTime.TryParseExact(value, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.None, out date))
+            return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return value;
+    }
+
+    internal static string NormalizeMonth(string text)
+    {
+        string value = (text ?? "").Trim();
+        if (value.Length == 0)
+            return value;
+
+        DateTime date;
+        string[] formats = new string[] { "yyyy-MM", "yyyy/MM", "MM.yyyy", "yyyy.MM" };
+        if (DateTime.TryParseExact(value, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+            return date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        if (DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.None, out date))
+            return date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        return value;
+    }
 }
+

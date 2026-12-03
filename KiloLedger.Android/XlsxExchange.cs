@@ -6,9 +6,9 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml;
 
-using Alfa156.Localization;
+using KiloLedger.Localization;
 
-namespace Alfa156.Android;
+namespace KiloLedger.Android;
 
 internal static class XlsxExchange
 {

@@ -1036,7 +1036,7 @@
   "sync.connecting_to": "Verbindung zu",
   "hint.detailed_readme": "Eine ausführliche Anleitung finden Sie über den Link unten (google-sync/README.md).",
   "button.details": "Details",
-  "hint.github_google_sync_readme": "Details: github.com/Dolfst/alfa → google-sync/README.md",
+  "hint.github_google_sync_readme": "Details: github.com/Dolfst/KiloLedger → google-sync/README.md",
   "onboarding.title_colon": "KiloLedger-Tipp:",
   "onboarding.shown_once_note": "Dieser Tipp wird einmal angezeigt (onboarding_seen).",
   "title.confirmation": "Bestätigung",
@@ -1257,8 +1257,11 @@
   "about.platforms_line": "Plattformen: Windows PC, Android & Windows Mobile (PDA)",
   "about.website_label": "Projektwebsite & Quellcode:",
   "about.support_hint": "Die App ist völlig kostenlos und werbefrei. Wenn sie Ihnen Zeit spart, können Sie die Entwicklung unterstützen:",
-  "about.support_url_note": "Unterstützungsoptionen und Links:\nhttps://github.com/Dolfst/alfa#support",
+  "about.support_url_note": "Unterstützungsoptionen und Links:\nhttps://github.com/Dolfst/KiloLedger#support",
   "title.downloads_folder_warning": "Start aus dem Downloads-Ordner",
   "msg.downloads_folder_warning": "KiloLedger wurde aus dem Downloads-Ordner gestartet. Verschieben Sie KiloLedger.Desktop.exe in einen eigenen Ordner (z. B. C:\\KiloLedger), um ein versehentliches Löschen zu vermeiden.\n\nIhre Datenbank wird standardmäßig unter Dokumente\\KiloLedger gespeichert.",
-  "msg.downloads_create_confirm": "Sie erstellen eine Datenbank im Downloads-Ordner. Beim Aufräumen könnten Ihre Daten gelöscht werden.\n\nDatenbank trotzdem hier erstellen?"
+  "msg.downloads_create_confirm": "Sie erstellen eine Datenbank im Downloads-Ordner. Beim Aufräumen könnten Ihre Daten gelöscht werden.\n\nDatenbank trotzdem hier erstellen?",
+  "warn.odometer_higher_than_next_open": "Kilometerstand höher als späterer Eintrag (",
+  "prompt.choose_folder_save_alfa": "Ordner zum Speichern von KiloLedger-Daten wählen",
+  "prompt.where_create_alfa_folder": "Speicherort für neuen KiloLedger-Datenordner"
 }

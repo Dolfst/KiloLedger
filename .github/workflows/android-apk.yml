@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - "Alfa156.Android/**"
+      - "KiloLedger.Android/**"
       - "VERSION"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
 
       - name: Accept Android SDK licenses
         shell: bash
@@ -74,7 +74,7 @@ jobs:
 
       - name: Install Android build dependencies
         run: >-
-          dotnet build Alfa156.Android/Alfa156.Android.csproj
+          dotnet build KiloLedger.Android/KiloLedger.Android.csproj
           -t:InstallAndroidDependencies
           -f net10.0-android
           -p:AndroidSdkDirectory="$ANDROID_HOME"
@@ -82,18 +82,35 @@ jobs:
           -p:AcceptAndroidSDKLicenses=True
 
       - name: Ensure Android upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          keystore="Alfa156.Android/alfa156-upload.keystore"
-          if [ ! -f "$keystore" ]; then
+          set -euo pipefail
+          keystore="${RUNNER_TEMP}/kiloledger-upload.keystore"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+            echo "KILOLEDGER_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            rm -f "$keystore"
             "${JAVA_HOME}/bin/keytool" -genkeypair -noprompt -keystore "$keystore" \
               -alias alfa156 -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass 'Alfa156Upload!' -keypass 'Alfa156Upload!' \
               -dname "CN=KiloLedger, OU=Mobile, O=KiloLedger, L=Minsk, ST=Minsk, C=BY"
+            echo "KILOLEDGER_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEYSTORE_PASSWORD=Alfa156Upload!" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_ALIAS=alfa156" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_PASSWORD=Alfa156Upload!" >> "$GITHUB_ENV"
           fi
 
       - name: Build ARM64 APK
         run: >-
-          dotnet build Alfa156.Android/Alfa156.Android.csproj
+          dotnet build KiloLedger.Android/KiloLedger.Android.csproj
           -c Release
           -p:RuntimeIdentifier=android-arm64
           -p:ApplicationVersion=${{ steps.android-version.outputs.version_code }}
@@ -109,10 +126,10 @@ jobs:
           version="${{ steps.ver.outputs.version }}"
           apk_name="KiloLedger-${version}.apk"
           apk_path="$RUNNER_TEMP/$apk_name"
-          signed="$(find Alfa156.Android/bin/Release -name '*-Signed.apk' | head -n 1)"
+          signed="$(find KiloLedger.Android/bin/Release -name '*-Signed.apk' | head -n 1)"
           if [ -z "$signed" ]; then
             echo "Signed APK not found" >&2
-            find Alfa156.Android/bin/Release -name '*.apk' -print >&2 || true
+            find KiloLedger.Android/bin/Release -name '*.apk' -print >&2 || true
             exit 1
           fi
           cp "$signed" "$apk_path"
@@ -137,7 +154,7 @@ jobs:
         run: |
           version="${{ steps.ver.outputs.version }}"
           apk_name="KiloLedger-${version}.apk"
-          signed="$(find Alfa156.Android/bin/Release -name '*-Signed.apk' | head -n 1)"
+          signed="$(find KiloLedger.Android/bin/Release -name '*-Signed.apk' | head -n 1)"
           mkdir -p dist/download
           cp "$signed" "dist/download/$apk_name"
 

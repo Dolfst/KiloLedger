@@ -1036,7 +1036,7 @@
   "sync.connecting_to": "Подключение к",
   "hint.detailed_readme": "Подробная инструкция открывается по ссылке ниже (google-sync/README.md).",
   "button.details": "Подробно",
-  "hint.github_google_sync_readme": "Подробности: github.com/Dolfst/alfa → google-sync/README.md",
+  "hint.github_google_sync_readme": "Подробности: github.com/Dolfst/KiloLedger → google-sync/README.md",
   "onboarding.title_colon": "Подсказка KiloLedger:",
   "onboarding.shown_once_note": "Подсказка показана один раз (onboarding_seen).",
   "title.confirmation": "Подтверждение",
@@ -1257,8 +1257,11 @@
   "about.platforms_line": "Платформы: Windows ПК, Android и Windows Mobile (КПК)",
   "about.website_label": "Сайт проекта и исходный код:",
   "about.support_hint": "Приложение полностью бесплатно и без рекламы. Если оно экономит вам время, вы можете поддержать развитие проекта:",
-  "about.support_url_note": "Страница поддержки и ссылки:\nhttps://github.com/Dolfst/alfa#support",
+  "about.support_url_note": "Страница поддержки и ссылки:\nhttps://github.com/Dolfst/KiloLedger#support",
   "title.downloads_folder_warning": "Запуск из папки «Загрузки»",
   "msg.downloads_folder_warning": "Программа запущена из папки «Загрузки». Чтобы случайно не удалить её при очистке загрузок, перенесите KiloLedger.Desktop.exe в отдельную папку (например, C:\\KiloLedger).\n\nБаза данных по умолчанию сохраняется в «Документы\\KiloLedger» и не зависит от расположения .exe.",
-  "msg.downloads_create_confirm": "Вы создаёте базу данных внутри папки «Загрузки». При очистке этой папки записи могут быть удалены.\n\nВсё равно создать базу здесь?"
+  "msg.downloads_create_confirm": "Вы создаёте базу данных внутри папки «Загрузки». При очистке этой папки записи могут быть удалены.\n\nВсё равно создать базу здесь?",
+  "warn.odometer_higher_than_next_open": "Пробег больше следующего по дате (",
+  "prompt.choose_folder_save_alfa": "Выберите папку для сохранения данных KiloLedger",
+  "prompt.where_create_alfa_folder": "Куда создать новую папку данных KiloLedger"
 }

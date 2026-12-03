@@ -8,10 +8,7 @@ namespace KiloLedger.Android;
 
 internal static class ExpenseDataStore
 {
-    private static readonly string[] DefaultRepairCategories =
-    {
-        L10n.Get("service.oil_short"), L10n.Get("service.belt_short"), L10n.Get("category.parts"), L10n.Get("category.fluids"), L10n.Get("category.brakes"), L10n.Get("category.body"), L10n.Get("category.consumables")
-    };
+    private static readonly string[] DefaultRepairCategories = ExpenseDataCodec.DefaultRepairCategories;
 
     private static readonly string[] DefaultExpenseCategories = ExpenseDataCodec.DefaultExpenseCategories;
 
