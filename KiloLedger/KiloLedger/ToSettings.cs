@@ -588,7 +588,7 @@ namespace CarExpenses
                 Path.Combine(directory, SettingsFile), false))
             {
                 foreach (KeyValuePair<string, string> pair in map)
-                    writer.WriteLine(pair.Key + "|" + pair.Value);
+                    writer.WriteLine(DataStore.EncodeRow(new string[] { pair.Key, pair.Value }));
             }
         }
 
@@ -608,44 +608,7 @@ namespace CarExpenses
 
         private static List<string[]> ReadRows(string path)
         {
-            List<string[]> rows = new List<string[]>();
-            using (StreamReader reader = new StreamReader(path))
-            {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                    if (line.Length > 0)
-                        rows.Add(DecodeRow(line));
-            }
-            return rows;
-        }
-
-        private static string[] DecodeRow(string line)
-        {
-            List<string> fields = new List<string>();
-            StringBuilder field = new StringBuilder();
-            bool escaped = false;
-            for (int i = 0; i < line.Length; i++)
-            {
-                char c = line[i];
-                if (escaped)
-                {
-                    field.Append(c);
-                    escaped = false;
-                }
-                else if (c == '\\')
-                    escaped = true;
-                else if (c == '|')
-                {
-                    fields.Add(field.ToString());
-                    field.Length = 0;
-                }
-                else
-                    field.Append(c);
-            }
-            if (escaped)
-                field.Append('\\');
-            fields.Add(field.ToString());
-            return fields.ToArray();
+            return DataStore.ReadRowsFromPath(path);
         }
 
         private static bool TryDecimal(string text, out decimal value)

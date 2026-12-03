@@ -105,7 +105,7 @@ namespace CarExpenses
                 return;
 
             // Skip content groups that are exact duplicates of an already reported key group.
-            if (reason == "одинаковое содержание" && AlreadyReported(result, fileName, indexes))
+            if (reason == L10n.Get("dup.same_content") && AlreadyReported(result, fileName, indexes))
                 return;
 
             Group group = new Group();

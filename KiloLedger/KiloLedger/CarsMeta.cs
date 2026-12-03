@@ -334,7 +334,7 @@ namespace CarExpenses
             if (entry.TypeKey == "note")
                 return entry.Date + "  " + entry.TypeLabel + "  " + entry.Text;
             return entry.Date + "  " + entry.TypeLabel + "  " + entry.Text + "  " +
-                entry.Sum.ToString("0.##", CultureInfo.InvariantCulture) + " BYN";
+                DataStore.Money(entry.Sum) + " " + ToSettings.GetCurrency();
         }
 
         internal static string FormatList(string carName)

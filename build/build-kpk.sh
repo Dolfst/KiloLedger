@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT="$ROOT/KiloLedger/KiloLedger"
 CF_DIR="$ROOT/build/cf35/WindowsCE"
@@ -13,20 +12,15 @@ case "$CONFIG" in
   *) echo "Configuration must be Debug or Release" >&2; exit 1 ;;
 esac
 
-if [[ "$(uname -s)" == "Darwin" ]]; then
-  MCS="${MCS:-mcs}"
-  RESGEN="${RESGEN:-resgen}"
-else
-  MCS="${MCS:-mcs}"
-  RESGEN="${RESGEN:-resgen}"
-fi
+MCS="${MCS:-mcs}"
+RESGEN="${RESGEN:-resgen}"
 
 if ! command -v "$MCS" >/dev/null 2>&1; then
-  echo "mcs is not installed (install the mono-devel package)" >&2
+  echo "mcs is not installed" >&2
   exit 1
 fi
 if ! command -v "$RESGEN" >/dev/null 2>&1; then
-  echo "resgen is not installed (install the mono-devel package)" >&2
+  echo "resgen is not installed" >&2
   exit 1
 fi
 
@@ -35,6 +29,7 @@ REF_NAMES=(
   System.Drawing.dll System.Windows.Forms.dll System.Xml.dll
   System.Xml.Linq.dll Microsoft.Windowsce.Forms.dll
 )
+
 for ref in "${REF_NAMES[@]}"; do
   if [[ ! -f "$CF_DIR/$ref" ]]; then
     echo "Missing CF reference: $CF_DIR/$ref" >&2
@@ -43,18 +38,23 @@ for ref in "${REF_NAMES[@]}"; do
 done
 
 mkdir -p "$OUT_DIR" "$OBJ_DIR"
-
 "$RESGEN" "$PROJECT/Form1.resx" "$OBJ_DIR/CarExpenses.Form1.resources"
 "$RESGEN" "$PROJECT/Properties/Resources.resx" "$OBJ_DIR/KiloLedger.Properties.Resources.resources"
 
 SOURCES=(
   "$PROJECT/Form1.cs"
   "$PROJECT/Form1.Designer.cs"
+  "$PROJECT/Form1.Records.cs"
+  "$PROJECT/Form1.Features.cs"
+  "$PROJECT/Form1.Summary.cs"
+  "$PROJECT/Form1.Sync.cs"
   "$PROJECT/CarsMeta.cs"
   "$PROJECT/RecordTemplates.cs"
   "$PROJECT/DateReminders.cs"
   "$PROJECT/CarNotes.cs"
   "$PROJECT/DataStore.cs"
+  "$PROJECT/DataStore.Categories.cs"
+  "$PROJECT/DataStore.SyncNet.cs"
   "$PROJECT/EntryEditorForm.cs"
   "$PROJECT/RecordIds.cs"
   "$PROJECT/DuplicateFinder.cs"
@@ -103,5 +103,4 @@ for ref in "${REF_NAMES[@]}"; do
 done
 
 "$MCS" "${ARGS[@]}" "${SOURCES[@]}"
-
-echo "Built $OUT_DIR/KiloLedger.exe"
+echo "Built $OUT_DIR/KiloLedger.exe successfully"

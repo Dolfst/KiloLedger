@@ -150,11 +150,7 @@ namespace CarExpenses
 
         private static bool IsFullTank(string[] row)
         {
-            string[] content = RecordIds.StripId(row);
-            if (content == null || content.Length <= 7)
-                return true;
-            string flag = content[7] == null ? "" : content[7].Trim();
-            return flag.Length == 0 || flag == "1";
+            return DataStore.IsFullTankRow(row);
         }
 
         private static Stats Ensure(Dictionary<string, Stats> byName, List<Stats> list, string car)
@@ -217,7 +213,7 @@ namespace CarExpenses
 
         private static string Money(decimal value)
         {
-            return value.ToString("0.##", CultureInfo.InvariantCulture);
+            return DataStore.Money(value);
         }
     }
 }

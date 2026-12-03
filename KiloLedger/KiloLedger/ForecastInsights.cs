@@ -161,35 +161,17 @@ namespace CarExpenses
 
         private static bool SameCar(string rowCar, string car)
         {
-            return String.Compare((rowCar ?? "").Trim(), car,
-                StringComparison.OrdinalIgnoreCase) == 0;
+            return DataStore.SameCar(rowCar, car);
         }
 
-        /// <summary>CF-safe parse of yyyy-MM-dd (optional time suffix ignored).</summary>
         private static bool TryParseDay(string raw, out DateTime day)
         {
-            day = DateTime.MinValue;
-            if (raw == null)
-                return false;
-            string trimmed = raw.Trim();
-            if (trimmed.Length < 10 || trimmed[4] != '-' || trimmed[7] != '-')
-                return false;
-            try
-            {
-                int year = int.Parse(trimmed.Substring(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
-                int month = int.Parse(trimmed.Substring(5, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                int d = int.Parse(trimmed.Substring(8, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                day = new DateTime(year, month, d);
-                return true;
-            }
-            catch (FormatException) { return false; }
-            catch (OverflowException) { return false; }
-            catch (ArgumentOutOfRangeException) { return false; }
+            return DataStore.TryParseDayPrefix(raw, out day);
         }
 
         private static string Money(decimal value)
         {
-            return value.ToString("0.##", CultureInfo.InvariantCulture);
+            return DataStore.Money(value);
         }
     }
 }

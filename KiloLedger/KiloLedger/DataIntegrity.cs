@@ -402,33 +402,16 @@ namespace CarExpenses
 
         private static bool TryParseYmd(string value)
         {
-            if (value == null || value.Length != 10 || value[4] != '-' || value[7] != '-')
-                return false;
-            try
-            {
-                int year = int.Parse(value.Substring(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
-                int month = int.Parse(value.Substring(5, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                int day = int.Parse(value.Substring(8, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                return day >= 1 && day <= DateTime.DaysInMonth(year, month);
-            }
-            catch (FormatException) { return false; }
-            catch (OverflowException) { return false; }
-            catch (ArgumentOutOfRangeException) { return false; }
+            DateTime ignored;
+            return DataStore.TryParseYmd(value, out ignored);
         }
 
         private static bool TryParseYm(string value)
         {
-            if (value == null || value.Length != 7 || value[4] != '-')
+            if (value == null || value.Length != 7)
                 return false;
-            try
-            {
-                int year = int.Parse(value.Substring(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
-                int month = int.Parse(value.Substring(5, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                return year >= 1 && year <= 9999 && month >= 1 && month <= 12;
-            }
-            catch (FormatException) { return false; }
-            catch (OverflowException) { return false; }
-            catch (ArgumentOutOfRangeException) { return false; }
+            DateTime ignored;
+            return DataStore.TryParseYm(value, out ignored);
         }
 
         private static List<string> ReadCategoryNamesRaw(string fileName)

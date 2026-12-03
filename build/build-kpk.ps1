@@ -1,30 +1,32 @@
-# Builds KiloLedger.exe for Windows Mobile (.NET CF 3.5) without full WM SDK.
-# Uses desktop csc against CF reference assemblies in build/cf35/WindowsCE.
 param(
-    [string]$Configuration = "Release",
-    [string]$OutDir = ""
+    [string]$Configuration = "Release"
 )
 
 $ErrorActionPreference = "Stop"
-$root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Resolve-Path (Join-Path $scriptDir "..")
 $projDir = Join-Path $root "KiloLedger\KiloLedger"
-$cfDir = Join-Path $root "build\cf35\WindowsCE"
-if (-not (Test-Path (Join-Path $projDir "KiloLedger.csproj"))) {
-    throw "Project not found: $projDir"
-}
-if ($OutDir -eq "") {
-    $OutDir = Join-Path $projDir "bin\$Configuration"
-}
-New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
+$outDir = Join-Path $projDir "bin\$Configuration"
 $objDir = Join-Path $projDir "obj\$Configuration"
-New-Item -ItemType Directory -Path $objDir -Force | Out-Null
+$cfDir = Join-Path $root "build\cf35\WindowsCE"
+
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 
 $csc = @(
-    "C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe",
-    "C:\Windows\Microsoft.NET\Framework\v3.5\csc.exe",
-    "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $csc) { throw "csc.exe not found" }
+    "${env:ProgramFiles}\Microsoft.NET\Framework\v3.5\csc.exe",
+    "${env:ProgramFiles(x86)}\Microsoft.NET\Framework\v3.5\csc.exe",
+    "C:\Windows\Microsoft.NET\Framework\v3.5\csc.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+if (-not $csc) {
+    $csc = Get-ChildItem @("C:\Windows\Microsoft.NET\Framework64", "C:\Windows\Microsoft.NET\Framework") `
+        -Recurse -Filter csc.exe -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match "v3\.5" } |
+        Select-Object -ExpandProperty FullName | Select-Object -First 1
+}
+if (-not $csc) { throw "csc.exe v3.5 not found" }
 
 $resgen = @(
     "${env:ProgramFiles}\Microsoft SDKs\Windows\v6.0A\Bin\ResGen.exe",
@@ -33,18 +35,20 @@ $resgen = @(
     "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.6.1 Tools\ResGen.exe",
     "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows\v8.1A\bin\NETFX 4.5.1 Tools\ResGen.exe"
 ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
 if (-not $resgen) {
     $resgen = Get-ChildItem @("${env:ProgramFiles}\Microsoft SDKs", "${env:ProgramFiles(x86)}\Microsoft SDKs", "${env:ProgramFiles(x86)}\Microsoft Visual Studio") `
         -Recurse -Filter ResGen.exe -ErrorAction SilentlyContinue |
         Select-Object -First 1 -ExpandProperty FullName
 }
-if (-not $resgen) { throw "ResGen.exe not found (install .NET Framework Developer Pack / Windows SDK)" }
+if (-not $resgen) { throw "ResGen.exe not found" }
 
 $refNames = @(
     "mscorlib.dll", "System.dll", "System.Core.dll", "System.Data.dll",
     "System.Drawing.dll", "System.Windows.Forms.dll", "System.Xml.dll",
     "System.Xml.Linq.dll", "Microsoft.Windowsce.Forms.dll"
 )
+
 $refs = @()
 foreach ($name in $refNames) {
     $p = Join-Path $cfDir $name
@@ -65,11 +69,17 @@ if ($rg2.ExitCode -ne 0) { throw "ResGen Resources.resx failed" }
 $sources = @(
     (Join-Path $projDir "Form1.cs"),
     (Join-Path $projDir "Form1.Designer.cs"),
+    (Join-Path $projDir "Form1.Records.cs"),
+    (Join-Path $projDir "Form1.Features.cs"),
+    (Join-Path $projDir "Form1.Summary.cs"),
+    (Join-Path $projDir "Form1.Sync.cs"),
     (Join-Path $projDir "CarsMeta.cs"),
     (Join-Path $projDir "RecordTemplates.cs"),
     (Join-Path $projDir "DateReminders.cs"),
     (Join-Path $projDir "CarNotes.cs"),
     (Join-Path $projDir "DataStore.cs"),
+    (Join-Path $projDir "DataStore.Categories.cs"),
+    (Join-Path $projDir "DataStore.SyncNet.cs"),
     (Join-Path $projDir "EntryEditorForm.cs"),
     (Join-Path $projDir "RecordIds.cs"),
     (Join-Path $projDir "DuplicateFinder.cs"),
@@ -88,7 +98,7 @@ $sources = @(
     (Join-Path $projDir "Properties\Resources.Designer.cs")
 )
 
-$outExe = Join-Path $OutDir "KiloLedger.exe"
+$outExe = Join-Path $outDir "KiloLedger.exe"
 $icon = Join-Path $projDir "KiloLedger.ico"
 $rsp = Join-Path $objDir "KiloLedger.csc.rsp"
 $define = "TRACE;PocketPC"
@@ -98,6 +108,7 @@ function Q([string]$path) {
     if ($path -match '\s') { return '"' + $path + '"' }
     return $path
 }
+
 function QRes([string]$path, [string]$name) {
     return "/resource:" + (Q $path) + "," + $name
 }
@@ -121,15 +132,12 @@ $lines.Add((QRes (Join-Path $projDir "resources\strings.en.json") "strings.en.js
 $lines.Add((QRes (Join-Path $projDir "resources\strings.es.json") "strings.es.json"))
 $lines.Add((QRes (Join-Path $projDir "resources\strings.fr.json") "strings.fr.json"))
 $lines.Add((QRes (Join-Path $projDir "resources\strings.de.json") "strings.de.json"))
+
 foreach ($r in $refs) { $lines.Add("/r:" + (Q $r)) }
 foreach ($s in $sources) { $lines.Add((Q $s)) }
+
 [System.IO.File]::WriteAllLines($rsp, $lines)
 
-Write-Host "csc: $csc"
-Write-Host "rsp: $rsp"
-# /noconfig must be on the command line (ignored inside rsp) so desktop refs are not pulled in.
 $p = Start-Process -FilePath $csc -ArgumentList "/noconfig `"@$rsp`"" -Wait -PassThru -NoNewWindow
 if ($p.ExitCode -ne 0) { throw "KPK build failed with exit $($p.ExitCode)" }
-
-Write-Host "Built $outExe"
-Get-Item $outExe | Format-List FullName, Length, LastWriteTime
+Write-Host "Successfully built $outExe"

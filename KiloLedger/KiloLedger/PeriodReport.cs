@@ -121,7 +121,7 @@ namespace CarExpenses
 
         private static string Money(decimal value)
         {
-            return value.ToString("0.##", CultureInfo.InvariantCulture);
+            return DataStore.Money(value);
         }
     }
 }

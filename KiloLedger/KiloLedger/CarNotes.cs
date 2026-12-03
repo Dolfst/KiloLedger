@@ -86,32 +86,7 @@ namespace CarExpenses
 
         internal static bool TryParseDate(string text, out DateTime date)
         {
-            date = DateTime.MinValue;
-            if (text == null)
-                return false;
-            string raw = text.Trim();
-            if (raw.Length != 10 || raw[4] != '-' || raw[7] != '-')
-                return false;
-            try
-            {
-                int year = int.Parse(raw.Substring(0, 4), NumberStyles.None, CultureInfo.InvariantCulture);
-                int month = int.Parse(raw.Substring(5, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                int day = int.Parse(raw.Substring(8, 2), NumberStyles.None, CultureInfo.InvariantCulture);
-                date = new DateTime(year, month, day);
-                return true;
-            }
-            catch (FormatException)
-            {
-                return false;
-            }
-            catch (OverflowException)
-            {
-                return false;
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                return false;
-            }
+            return DataStore.TryParseYmd(text, out date);
         }
 
         internal static CarNote FromRow(string[] row)

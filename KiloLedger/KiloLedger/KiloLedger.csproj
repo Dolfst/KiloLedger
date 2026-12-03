@@ -65,11 +65,29 @@
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
     </Compile>
+    <Compile Include="Form1.Records.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Form1.Features.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Form1.Summary.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Form1.Sync.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
     <Compile Include="CarsMeta.cs" />
     <Compile Include="RecordTemplates.cs" />
     <Compile Include="DateReminders.cs" />
     <Compile Include="CarNotes.cs" />
     <Compile Include="DataStore.cs" />
+    <Compile Include="DataStore.Categories.cs">
+      <DependentUpon>DataStore.cs</DependentUpon>
+    </Compile>
+    <Compile Include="DataStore.SyncNet.cs">
+      <DependentUpon>DataStore.cs</DependentUpon>
+    </Compile>
     <Compile Include="EntryEditorForm.cs" />
     <Compile Include="RecordIds.cs" />
     <Compile Include="DuplicateFinder.cs" />
