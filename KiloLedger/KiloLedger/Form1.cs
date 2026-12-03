@@ -49,6 +49,10 @@ namespace CarExpenses
         private string fuelFilterDateFrom = "";
         private string fuelFilterDateTo = "";
         private string fuelFilterText = "";
+        private string expenseFilterCategory = "Все категории";
+        private string expenseFilterDateFrom = "";
+        private string expenseFilterDateTo = "";
+        private string expenseFilterText = "";
 
         public Form1()
         {
@@ -162,6 +166,8 @@ namespace CarExpenses
             actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("label.templates"), new EventHandler(ManageTemplatesFromMenu)));
             actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("label.reminders"), new EventHandler(ManageRemindersFromMenu)));
             actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("label.notes"), new EventHandler(ManageNotesFromMenu)));
+            actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("title.expense_categories"), new EventHandler(ManageExpenseCategoriesFromMenu)));
+            actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("title.repair_categories"), new EventHandler(ManageRepairCategoriesFromMenu)));
             actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("title.backup_reminder"), new EventHandler(EditBackupReminder)));
             actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("button.timeline"), new EventHandler(ShowCarTimeline)));
             actionsHome.MenuItems.Add(CreateMenuItem(L10n.Get("button.compare_periods"), new EventHandler(ShowPeriodCompareFromMenu)));
@@ -262,7 +268,10 @@ namespace CarExpenses
                     (fuelFilterDateFrom != "" || fuelFilterDateTo != "" || fuelFilterText != "")) ||
                 (section == RepairSection &&
                     (filterCategory != "Все категории" || filterDateFrom != "" ||
-                     filterDateTo != "" || filterText != ""));
+                     filterDateTo != "" || filterText != "")) ||
+                (section == ExpensesSection &&
+                    (expenseFilterCategory != "Все категории" || expenseFilterDateFrom != "" ||
+                     expenseFilterDateTo != "" || expenseFilterText != ""));
             if (filterOn)
                 heading += (" " + L10n.Get("label.filter_bracket"));
             screenHeading.Text = heading;
@@ -304,6 +313,8 @@ namespace CarExpenses
                     continue;
                 if (section == FuelSection && !MatchesFuelFilter(row))
                     continue;
+                if (section == ExpensesSection && !MatchesExpenseFilter(row))
+                    continue;
 
                 displayedRecords.Add(row);
                 displayedRecordIndexes.Add(i);
@@ -324,7 +335,10 @@ namespace CarExpenses
                         (fuelFilterDateFrom != "" || fuelFilterDateTo != "" || fuelFilterText != "")) ||
                     (section == RepairSection &&
                         (filterCategory != "Все категории" || filterDateFrom != "" ||
-                         filterDateTo != "" || filterText != ""));
+                         filterDateTo != "" || filterText != "")) ||
+                    (section == ExpensesSection &&
+                        (expenseFilterCategory != "Все категории" || expenseFilterDateFrom != "" ||
+                         expenseFilterDateTo != "" || expenseFilterText != ""));
                 recordList.Items.Add(hasFilter
                     ? L10n.Get("msg.no_records_for_filter")
                     : L10n.Get("msg.no_records_actions_add"));
@@ -354,12 +368,16 @@ namespace CarExpenses
             {
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("label.filter"), new EventHandler(EditRepairFilter)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("button.reset_filter"), new EventHandler(ResetRepairFilter)));
+                actions.MenuItems.Add(CreateMenuItem(L10n.Get("tab.categories"), new EventHandler(ManageRepairCategoriesFromMenu)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("title.add_category"), new EventHandler(AddRepairCategory)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("title.rename_category"), new EventHandler(RenameRepairCategory)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("title.delete_category"), new EventHandler(DeleteRepairCategory)));
             }
             else if (section == ExpensesSection)
             {
+                actions.MenuItems.Add(CreateMenuItem(L10n.Get("label.filter"), new EventHandler(EditExpenseFilter)));
+                actions.MenuItems.Add(CreateMenuItem(L10n.Get("button.reset_filter"), new EventHandler(ResetExpenseFilter)));
+                actions.MenuItems.Add(CreateMenuItem(L10n.Get("tab.categories"), new EventHandler(ManageExpenseCategoriesFromMenu)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("title.add_category"), new EventHandler(AddExpenseCategory)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("title.rename_category"), new EventHandler(RenameExpenseCategory)));
                 actions.MenuItems.Add(CreateMenuItem(L10n.Get("title.delete_category"), new EventHandler(DeleteExpenseCategory)));
@@ -383,6 +401,26 @@ namespace CarExpenses
             {
                 string searchableText = (row[4] + " " + row[5]).ToLower(CultureInfo.CurrentCulture);
                 if (searchableText.IndexOf(filterText.ToLower(CultureInfo.CurrentCulture)) < 0)
+                    return false;
+            }
+            return true;
+        }
+
+        private bool MatchesExpenseFilter(string[] row)
+        {
+            if (expenseFilterCategory != "Все категории" &&
+                !String.Equals(FieldAt(row, 2), expenseFilterCategory, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (expenseFilterDateFrom != "" && String.CompareOrdinal(row[0], expenseFilterDateFrom) < 0)
+                return false;
+            if (expenseFilterDateTo != "" && String.CompareOrdinal(row[0], expenseFilterDateTo) > 0)
+                return false;
+            if (expenseFilterText != "")
+            {
+                string searchableText = (FieldAt(row, 2) + " " + FieldAt(row, 3) + " " +
+                    FieldAt(row, 4) + " " + FieldAt(row, 5))
+                    .ToLower(CultureInfo.CurrentCulture);
+                if (searchableText.IndexOf(expenseFilterText.ToLower(CultureInfo.CurrentCulture)) < 0)
                     return false;
             }
             return true;
@@ -482,6 +520,86 @@ namespace CarExpenses
             ShowRecords(RepairSection);
         }
 
+        private void EditExpenseFilter(object sender, EventArgs e)
+        {
+            List<string> categories = new List<string>();
+            categories.Add("Все категории");
+            categories.AddRange(DataStore.LoadExpenseCategories());
+            EntryField[] fields = new EntryField[]
+            {
+                new EntryField(L10n.Get("label.category"), expenseFilterCategory, categories.ToArray(), true),
+                new EntryField(L10n.Get("label.date_from_fmt"), expenseFilterDateFrom, "date", false),
+                new EntryField(L10n.Get("label.date_to_fmt"), expenseFilterDateTo, "date", false),
+                new EntryField(L10n.Get("label.name_or_item"), expenseFilterText, "text", false)
+            };
+            using (EntryEditorForm editor = new EntryEditorForm(L10n.Get("title.expense_categories"), fields))
+            {
+                if (editor.ShowDialog() != DialogResult.OK)
+                    return;
+                string[] values = editor.Values;
+                if (values[1] != "" && values[2] != "" &&
+                    String.CompareOrdinal(values[1], values[2]) > 0)
+                {
+                    MessageBox.Show(L10n.Get("error.period_start_after_end"), L10n.Get("label.filter"));
+                    return;
+                }
+                expenseFilterCategory = values[0];
+                expenseFilterDateFrom = values[1];
+                expenseFilterDateTo = values[2];
+                expenseFilterText = values[3];
+            }
+            ShowRecords(ExpensesSection);
+        }
+
+        private void ResetExpenseFilter(object sender, EventArgs e)
+        {
+            expenseFilterCategory = "Все категории";
+            expenseFilterDateFrom = "";
+            expenseFilterDateTo = "";
+            expenseFilterText = "";
+            ShowRecords(ExpensesSection);
+        }
+
+        private void ManageExpenseCategoriesFromMenu(object sender, EventArgs e)
+        {
+            string[] actions = new string[] { L10n.Get("button.add"), L10n.Get("button.rename"), L10n.Get("button.delete") };
+            using (EntryEditorForm pick = new EntryEditorForm(L10n.Get("title.expense_categories"),
+                new EntryField[] {
+                    new EntryField(L10n.Get("label.action"), actions[0], actions, true)
+                }))
+            {
+                if (pick.ShowDialog() != DialogResult.OK)
+                    return;
+                string chosen = pick.Values[0];
+                if (chosen == actions[0])
+                    AddExpenseCategory(sender, e);
+                else if (chosen == actions[1])
+                    RenameExpenseCategory(sender, e);
+                else if (chosen == actions[2])
+                    DeleteExpenseCategory(sender, e);
+            }
+        }
+
+        private void ManageRepairCategoriesFromMenu(object sender, EventArgs e)
+        {
+            string[] actions = new string[] { L10n.Get("button.add"), L10n.Get("button.rename"), L10n.Get("button.delete") };
+            using (EntryEditorForm pick = new EntryEditorForm(L10n.Get("title.repair_categories"),
+                new EntryField[] {
+                    new EntryField(L10n.Get("label.action"), actions[0], actions, true)
+                }))
+            {
+                if (pick.ShowDialog() != DialogResult.OK)
+                    return;
+                string chosen = pick.Values[0];
+                if (chosen == actions[0])
+                    AddRepairCategory(sender, e);
+                else if (chosen == actions[1])
+                    RenameRepairCategory(sender, e);
+                else if (chosen == actions[2])
+                    DeleteRepairCategory(sender, e);
+            }
+        }
+
         private void AddRepairCategory(object sender, EventArgs e)
         {
             EntryField[] fields = new EntryField[]
@@ -496,7 +614,8 @@ namespace CarExpenses
                 if (!TrySave(delegate { DataStore.AddRepairCategory(values[0]); }))
                     return;
             }
-            ShowRecords(RepairSection);
+            if (sender != null && screenType == "records" && currentSection == RepairSection)
+                ShowRecords(RepairSection);
         }
 
         private void RenameRepairCategory(object sender, EventArgs e)
@@ -522,10 +641,11 @@ namespace CarExpenses
                     DataStore.RenameRepairCategory(values[0], values[1]);
                 }))
                     return;
-                if (filterCategory == values[0])
+                if (String.Equals(filterCategory, values[0], StringComparison.OrdinalIgnoreCase))
                     filterCategory = values[1].Trim();
             }
-            ShowRecords(RepairSection);
+            if (sender != null && screenType == "records" && currentSection == RepairSection)
+                ShowRecords(RepairSection);
         }
 
         private void DeleteRepairCategory(object sender, EventArgs e)
@@ -551,10 +671,11 @@ namespace CarExpenses
                     return;
                 if (!TrySave(delegate { DataStore.DeleteRepairCategory(name); }))
                     return;
-                if (filterCategory == name)
+                if (String.Equals(filterCategory, name, StringComparison.OrdinalIgnoreCase))
                     filterCategory = "Все категории";
             }
-            ShowRecords(RepairSection);
+            if (sender != null && screenType == "records" && currentSection == RepairSection)
+                ShowRecords(RepairSection);
         }
 
         private string FormatFuel(string[] row, List<string[]> allRows)
@@ -1716,7 +1837,7 @@ namespace CarExpenses
 
         private static string LastCarMileage(string car)
         {
-            decimal best = LastKnownMileage(car, null, -1);
+            decimal best = LatestKnownMileage(car);
             return best < 0 ? "" : best.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -1757,26 +1878,68 @@ namespace CarExpenses
             decimal newKm;
             if (!DataStore.TryNumber(values[2], out newKm) || newKm < 0)
                 return true;
-            decimal last = LastKnownMileage(values[1] ?? "", fileName, excludeIndex);
-            string warning = FormatMileageWarning(newKm, last);
+            DateTime targetDate;
+            if (!DateReminders.TryParseDate(values[0], out targetDate))
+                return true;
+            decimal prevKm;
+            decimal nextKm;
+            FindMileageNeighbors(values[1] ?? "", targetDate, fileName, excludeIndex, excludeIndex < 0,
+                out prevKm, out nextKm);
+            string warning = FormatMileageWarning(newKm, prevKm, nextKm);
             if (warning == null)
                 return true;
             return MessageBox.Show(warning, L10n.Get("label.odometer"), MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
-        private static decimal LastKnownMileage(string car, string excludeFile, int excludeIndex)
+        private static decimal LatestKnownMileage(string car)
         {
-            decimal best = -1;
-            RememberLatestMileage(DataStore.LoadFuel(), car,
-                excludeFile == "fuel.dat" ? excludeIndex : -1, ref best);
-            RememberLatestMileage(DataStore.LoadRepairs(), car,
-                excludeFile == "repairs.dat" ? excludeIndex : -1, ref best);
-            return best;
+            DateTime bestDate = DateTime.MinValue;
+            decimal bestKm = -1;
+            ScanLatestMileage(DataStore.LoadFuel(), car, ref bestDate, ref bestKm);
+            ScanLatestMileage(DataStore.LoadRepairs(), car, ref bestDate, ref bestKm);
+            return bestKm;
         }
 
-        private static void RememberLatestMileage(List<string[]> rows, string car,
-            int excludeIndex, ref decimal best)
+        private static void ScanLatestMileage(List<string[]> rows, string car,
+            ref DateTime bestDate, ref decimal bestKm)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].Length < 3 || rows[i][1] != car)
+                    continue;
+                decimal mileage;
+                if (!DataStore.TryNumber(rows[i][2], out mileage) || mileage < 0)
+                    continue;
+                DateTime date;
+                if (!DateReminders.TryParseDate(rows[i][0], out date))
+                    date = DateTime.MinValue;
+                if (bestKm < 0 || date > bestDate || (date == bestDate && mileage > bestKm))
+                {
+                    bestDate = date;
+                    bestKm = mileage;
+                }
+            }
+        }
+
+        private static void FindMileageNeighbors(string car, DateTime targetDate, string excludeFile,
+            int excludeIndex, bool includeSameDateAsPrev, out decimal prevKm, out decimal nextKm)
+        {
+            DateTime bestPrevDate = DateTime.MinValue;
+            DateTime bestNextDate = DateTime.MaxValue;
+            prevKm = -1;
+            nextKm = -1;
+            ScanMileageNeighbors(DataStore.LoadFuel(), car, targetDate,
+                excludeFile == "fuel.dat" ? excludeIndex : -1, includeSameDateAsPrev,
+                ref bestPrevDate, ref prevKm, ref bestNextDate, ref nextKm);
+            ScanMileageNeighbors(DataStore.LoadRepairs(), car, targetDate,
+                excludeFile == "repairs.dat" ? excludeIndex : -1, includeSameDateAsPrev,
+                ref bestPrevDate, ref prevKm, ref bestNextDate, ref nextKm);
+        }
+
+        private static void ScanMileageNeighbors(List<string[]> rows, string car,
+            DateTime targetDate, int excludeIndex, bool includeSameDateAsPrev,
+            ref DateTime bestPrevDate, ref decimal prevKm, ref DateTime bestNextDate, ref decimal nextKm)
         {
             for (int i = 0; i < rows.Count; i++)
             {
@@ -1784,23 +1947,44 @@ namespace CarExpenses
                     continue;
                 if (rows[i].Length < 3 || rows[i][1] != car)
                     continue;
+                DateTime otherDate;
+                if (!DateReminders.TryParseDate(rows[i][0], out otherDate))
+                    continue;
                 decimal mileage;
                 if (!DataStore.TryNumber(rows[i][2], out mileage) || mileage < 0)
                     continue;
-                if (mileage >= best)
-                    best = mileage;
+                if (otherDate < targetDate || (includeSameDateAsPrev && otherDate == targetDate))
+                {
+                    if (prevKm < 0 || otherDate > bestPrevDate || (otherDate == bestPrevDate && mileage > prevKm))
+                    {
+                        bestPrevDate = otherDate;
+                        prevKm = mileage;
+                    }
+                }
+                else if (otherDate > targetDate)
+                {
+                    if (nextKm < 0 || otherDate < bestNextDate || (otherDate == bestNextDate && mileage < nextKm))
+                    {
+                        bestNextDate = otherDate;
+                        nextKm = mileage;
+                    }
+                }
             }
         }
 
-        private static string FormatMileageWarning(decimal newKm, decimal lastKnown)
+        private static string FormatMileageWarning(decimal newKm, decimal prevKm, decimal nextKm)
         {
-            if (lastKnown < 0)
-                return null;
-            string x = lastKnown.ToString("0.##", CultureInfo.InvariantCulture);
-            if (newKm < lastKnown)
-                return L10n.Get("warn.odometer_lower_open") + x + L10n.Get("confirm.save_anyway_suffix");
-            if (newKm - lastKnown > 5000m)
-                return L10n.Get("warn.odometer_jump_open") + x +
+            if (prevKm >= 0 && newKm < prevKm)
+                return L10n.Get("warn.odometer_lower_open") +
+                    prevKm.ToString("0.##", CultureInfo.InvariantCulture) +
+                    L10n.Get("confirm.save_anyway_suffix");
+            if (nextKm >= 0 && newKm > nextKm)
+                return L10n.Get("warn.odometer_higher_than_next_open") +
+                    nextKm.ToString("0.##", CultureInfo.InvariantCulture) +
+                    L10n.Get("confirm.save_anyway_suffix");
+            if (prevKm >= 0 && newKm - prevKm > 5000m)
+                return L10n.Get("warn.odometer_jump_open") +
+                    prevKm.ToString("0.##", CultureInfo.InvariantCulture) +
                     L10n.Get("confirm.save_anyway_suffix");
             return null;
         }
@@ -1811,8 +1995,10 @@ namespace CarExpenses
             string[] categories = DataStore.LoadRepairCategories();
             if (categories.Length == 0)
             {
-                MessageBox.Show(L10n.Get("error.add_repair_category_first"), L10n.Get("tab.categories"));
-                return;
+                AddRepairCategory(null, null);
+                categories = DataStore.LoadRepairCategories();
+                if (categories.Length == 0)
+                    return;
             }
             string lastMileage = LastCarMileage(currentCar);
             EntryField[] fields = new EntryField[]
@@ -2842,7 +3028,7 @@ namespace CarExpenses
             return ToSettings.GetCurrency();
         }
 
-        private const string AppVersionBanner = "Версия 1.39.3";
+        private const string AppVersionBanner = "Версия 1.39.4";
         private const string BoostySupportUrl = "https://boosty.to/kiloledger";
 
         private void ShowAbout(object sender, EventArgs e)
@@ -2860,7 +3046,7 @@ namespace CarExpenses
                 (L10n.Get("onboarding.purpose_year_feature") + "\r\n") +
                 (L10n.Get("onboarding.export_dups_search") + "\r\n") +
                 L10n.Get("onboarding.full_tank_feature") + "\r\n\r\n" +
-                L10n.Get("about.website_label") + "\r\nhttps://github.com/Dolfst/alfa\r\n\r\n" +
+                L10n.Get("about.website_label") + "\r\nhttps://github.com/Dolfst/KiloLedger\r\n\r\n" +
                 L10n.Get("about.support_hint") + "\r\n" +
                 L10n.Get("about.support_url_note") + "\r\n\r\n" +
                 L10n.Get("button.support_boosty") + "\r\n" +
@@ -3207,8 +3393,10 @@ namespace CarExpenses
             string[] categories = DataStore.LoadExpenseCategories();
             if (categories.Length == 0)
             {
-                MessageBox.Show(L10n.Get("error.add_expense_category_first"), L10n.Get("tab.categories"));
-                return;
+                AddExpenseCategory(null, null);
+                categories = DataStore.LoadExpenseCategories();
+                if (categories.Length == 0)
+                    return;
             }
             EntryField[] fields = new EntryField[]
             {
@@ -3241,7 +3429,8 @@ namespace CarExpenses
                 if (!TrySave(delegate { DataStore.AddExpenseCategory(editor.Values[0]); }))
                     return;
             }
-            ShowRecords(ExpensesSection);
+            if (sender != null && screenType == "records" && currentSection == ExpensesSection)
+                ShowRecords(ExpensesSection);
         }
 
         private void RenameExpenseCategory(object sender, EventArgs e)
@@ -3264,8 +3453,11 @@ namespace CarExpenses
                 string[] values = editor.Values;
                 if (!TrySave(delegate { DataStore.RenameExpenseCategory(values[0], values[1]); }))
                     return;
+                if (String.Equals(expenseFilterCategory, values[0], StringComparison.OrdinalIgnoreCase))
+                    expenseFilterCategory = values[1].Trim();
             }
-            ShowRecords(ExpensesSection);
+            if (sender != null && screenType == "records" && currentSection == ExpensesSection)
+                ShowRecords(ExpensesSection);
         }
 
         private void DeleteExpenseCategory(object sender, EventArgs e)
@@ -3284,15 +3476,18 @@ namespace CarExpenses
             {
                 if (editor.ShowDialog() != DialogResult.OK)
                     return;
-                if (MessageBox.Show(
+                string name = editor.Values[0];
+                if (!ConfirmAction(L10n.Get("title.confirmation"),
                     L10n.Get("confirm.delete_category_detail"),
-                    L10n.Get("tab.categories"), MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    L10n.Get("button.delete")))
                     return;
-                if (!TrySave(delegate { DataStore.DeleteExpenseCategory(editor.Values[0]); }))
+                if (!TrySave(delegate { DataStore.DeleteExpenseCategory(name); }))
                     return;
+                if (String.Equals(expenseFilterCategory, name, StringComparison.OrdinalIgnoreCase))
+                    expenseFilterCategory = "Все категории";
             }
-            ShowRecords(ExpensesSection);
+            if (sender != null && screenType == "records" && currentSection == ExpensesSection)
+                ShowRecords(ExpensesSection);
         }
 
         private void EditToIntervals(object sender, EventArgs e)

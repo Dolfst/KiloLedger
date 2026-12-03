@@ -1036,7 +1036,7 @@
   "sync.connecting_to": "Connexion à",
   "hint.detailed_readme": "Les instructions détaillées sont accessibles via le lien ci-dessous (google-sync/README.md).",
   "button.details": "Détails",
-  "hint.github_google_sync_readme": "Détails : github.com/Dolfst/alfa → google-sync/README.md",
+  "hint.github_google_sync_readme": "Détails : github.com/Dolfst/KiloLedger → google-sync/README.md",
   "onboarding.title_colon": "Astuce KiloLedger :",
   "onboarding.shown_once_note": "Cette astuce est affichée une fois (onboarding_seen).",
   "title.confirmation": "Confirmation",
@@ -1257,8 +1257,11 @@
   "about.platforms_line": "Plateformes : Windows PC, Android et Windows Mobile (PDA)",
   "about.website_label": "Site du projet et code source :",
   "about.support_hint": "L'application est entièrement gratuite et sans publicité. Si elle vous fait gagner du temps, vous pouvez soutenir son développement :",
-  "about.support_url_note": "Options et liens de soutien :\nhttps://github.com/Dolfst/alfa#support",
+  "about.support_url_note": "Options et liens de soutien :\nhttps://github.com/Dolfst/KiloLedger#support",
   "title.downloads_folder_warning": "Exécution depuis Téléchargements",
   "msg.downloads_folder_warning": "KiloLedger a été lancé depuis le dossier Téléchargements. Pour éviter de le supprimer par erreur, déplacez KiloLedger.Desktop.exe dans un dossier dédié (ex. C:\\KiloLedger).\n\nPar défaut, la base est enregistrée dans Documents\\KiloLedger.",
-  "msg.downloads_create_confirm": "Vous créez la base de données dans Téléchargements. Un nettoyage ultérieur pourrait supprimer vos données.\n\nCréer la base ici quand même ?"
+  "msg.downloads_create_confirm": "Vous créez la base de données dans Téléchargements. Un nettoyage ultérieur pourrait supprimer vos données.\n\nCréer la base ici quand même ?",
+  "warn.odometer_higher_than_next_open": "Le kilométrage est supérieur à l'enregistrement ultérieur (",
+  "prompt.choose_folder_save_alfa": "Choisissez le dossier pour enregistrer KiloLedger",
+  "prompt.where_create_alfa_folder": "Où créer le nouveau dossier de données KiloLedger"
 }

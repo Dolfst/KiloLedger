@@ -115,7 +115,7 @@
 
 ## Проекты
 
-- `Alfa156/Alfa156.sln` — Pocket PC / Windows Mobile, .NET Compact Framework 3.5
+- `KiloLedger/KiloLedger.sln` — Pocket PC / Windows Mobile, .NET Compact Framework 3.5
 - `Alfa156.Android/Alfa156.Android.csproj` — Android
 - `Alfa156.Desktop/Alfa156.Desktop.csproj` — ПК (.NET Framework 4.8): Excel, CSV, Google Sheets
 - `google-sync/` — Apps Script для двусторонней синхронизации с Google Таблицей
@@ -249,7 +249,7 @@ powershell -ExecutionPolicy Bypass -File build/build-kpk.ps1 -Configuration Rele
 Для Linux нужен пакет `mono-devel`; скрипт использует справочные сборки NET CF 3.5 из `build/cf35/WindowsCE`.
 
 Нужны справочные сборки в `build/cf35/WindowsCE` (уже в репозитории) и `ResGen.exe` / `csc.exe` (.NET Framework).  
-Альтернатива: Visual Studio 2008 + Windows Mobile SDK + .NET CF 3.5, открыть `Alfa156/Alfa156.sln`, конфигурация **Release**.
+Альтернатива: Visual Studio 2008 + Windows Mobile SDK + .NET CF 3.5, открыть `KiloLedger/KiloLedger.sln`, конфигурация **Release**.
 
 ## Сборка Android APK
 
