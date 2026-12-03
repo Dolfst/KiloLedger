@@ -343,7 +343,7 @@ public sealed partial class MainActivity : Activity
         recordList.ChoiceMode = ChoiceMode.Single;
         recordList.ItemClick += RecordSelected;
         root.AddView(recordList, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MatchParent, Dp(360)));
+            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         SetContentView(mainScroll);
     }
 
