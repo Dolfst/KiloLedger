@@ -117,12 +117,12 @@
 
 - `KiloLedger/KiloLedger.sln` — Pocket PC / Windows Mobile, .NET Compact Framework 3.5
 - `Alfa156.Android/Alfa156.Android.csproj` — Android
-- `Alfa156.Desktop/Alfa156.Desktop.csproj` — ПК (.NET Framework 4.8): Excel, CSV, Google Sheets
+- `KiloLedger.Desktop/KiloLedger.Desktop.csproj` — ПК (.NET Framework 4.8): Excel, CSV, Google Sheets
 - `google-sync/` — Apps Script для двусторонней синхронизации с Google Таблицей
 - `branding/` — общий логотип и описание стиля (`BrandTheme.md`)
 - `VERSION` — единый номер версии приложения (источник правды для имён файлов и сборок)
 - `dist/download/` — готовые сборки: `KiloLedger-<version>.apk`, `KiloLedger-<version>-Desktop.exe`, `KiloLedger-<version>-KPK.exe` / `.zip`
-- `dist/Alfa156-Desktop/` — готовый `Alfa156.Desktop.exe`
+- `dist/KiloLedger-Desktop/` — готовый `KiloLedger.Desktop.exe`
 - `AGENTS.md` и `.github/skills/` — инструкции и специализированные навыки для AI-агентов, работающих с репозиторием.
 
 На всех платформах: автомобили, заправки, ремонт/ТО, прочие расходы, коммунальные, фильтры, категории, сводка, интервалы ТО. Android — ZIP и Wi‑Fi; КПК — резервные копии и Wi‑Fi; ПК — Excel/Google.

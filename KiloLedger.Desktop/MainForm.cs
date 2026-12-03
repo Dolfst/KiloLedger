@@ -16,7 +16,7 @@ namespace KiloLedger.Desktop
 {
     internal sealed class MainForm : Form
     {
-        private const string AppVersion = "1.39.3";
+        private const string AppVersion = "1.39.4";
         private bool chartShowsCostPerKm;
         private bool _firstRun;
 
@@ -113,6 +113,10 @@ namespace KiloLedger.Desktop
 
         private readonly TextBox globalSearchBox = new TextBox();
         private bool suppressingMileagePrompt;
+        private DataGridView mileageEditGrid;
+        private int mileageEditRow = -1;
+        private int mileageEditCol = -1;
+        private object mileageEditPrevValue;
 
         public MainForm()
         {
@@ -487,12 +491,14 @@ namespace KiloLedger.Desktop
             fuelGrid.DefaultValuesNeeded += FuelGridDefaultValuesNeeded;
             repairsGrid.DefaultValuesNeeded += EntityGridDefaultCarNeeded;
             expensesGrid.DefaultValuesNeeded += EntityGridDefaultCarNeeded;
+            fuelGrid.CellBeginEdit += MileageCellBeginEdit;
             fuelGrid.CellEndEdit += MileageCellEndEdit;
             fuelGrid.DataError += delegate(object sender, DataGridViewDataErrorEventArgs e)
             {
                 // ComboBox «Цель» may briefly hold a custom value not yet in Items.
                 e.ThrowException = false;
             };
+            repairsGrid.CellBeginEdit += MileageCellBeginEdit;
             repairsGrid.CellEndEdit += MileageCellEndEdit;
             WireDirty(utilitiesGrid);
             WireDirty(categoriesGrid);
@@ -858,11 +864,20 @@ namespace KiloLedger.Desktop
         private FlowLayoutPanel BuildRecordContextBar()
         {
             FlowLayoutPanel bar = CreateContextStrip();
+            bar.Controls.Add(MakeButton("tab.categories", ManageCategoriesFromContextBar));
             bar.Controls.Add(MakeButton("button.apply_template", ApplyTemplateToActiveGrid));
             bar.Controls.Add(MakeButton("button.save_template", SaveActiveRowAsTemplate));
             bar.Controls.Add(MakeButton("button.attach_receipt", AttachReceiptPhoto));
             bar.Controls.Add(MakeButton("button.delete_receipt", DeleteReceiptPhoto));
             return bar;
+        }
+
+        private void ManageCategoriesFromContextBar(object sender, EventArgs e)
+        {
+            if (tabs.SelectedTab != null && String.Equals(tabs.SelectedTab.Tag as string, "tab.expenses", StringComparison.OrdinalIgnoreCase))
+                ShowManageExpenseCategoriesDialog();
+            else
+                ShowManageRepairCategoriesDialog();
         }
 
         private static FlowLayoutPanel CreateContextStrip()
@@ -1116,7 +1131,7 @@ namespace KiloLedger.Desktop
 
         private string LastFuelKmForCar(string car)
         {
-            decimal best = LastKnownMileageFromGrids(car, null, -1);
+            decimal best = LatestMileageFromGrids(car);
             return best < 0 ? "" : best.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
@@ -1443,8 +1458,11 @@ namespace KiloLedger.Desktop
                     decimal newKm;
                     if (KiloLedgerCodec.TryNumber(km, out newKm))
                     {
-                        decimal last = LastKnownMileageFromGrids(carName, null, -1);
-                        string warning = FormatMileageWarning(newKm, last);
+                        decimal prevKm;
+                        decimal nextKm;
+                        FindMileageNeighborsFromGrids(carName, DateTime.Today, null, -1, true,
+                            out prevKm, out nextKm);
+                        string warning = FormatMileageWarning(newKm, prevKm, nextKm);
                         if (warning != null &&
                             MessageBox.Show(this, warning, L10n.Get("label.odometer"), MessageBoxButtons.YesNo,
                                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -1852,7 +1870,7 @@ namespace KiloLedger.Desktop
             // Card 6: About & Project support
             FlowLayoutPanel aboutBody = CreateSettingsFlowBody();
             aboutBody.Controls.Add(MakeSettingsButton("title.about", ShowAboutDialog));
-            aboutBody.Controls.Add(MakeSettingsButton("button.support_project", delegate { OpenExternalUrl("https://github.com/Dolfst/alfa#support"); }));
+            aboutBody.Controls.Add(MakeSettingsButton("button.support_project", delegate { OpenExternalUrl("https://github.com/Dolfst/KiloLedger#support"); }));
             aboutBody.Controls.Add(MakeSettingsButton("button.support_boosty", delegate { OpenExternalUrl(BoostySupportUrl); }));
             stack.Controls.Add(MakeSettingsCard("title.about", aboutBody), 0, 5);
 
@@ -1971,14 +1989,14 @@ namespace KiloLedger.Desktop
 
                 LinkLabel repoLink = new LinkLabel
                 {
-                    Text = "https://github.com/Dolfst/alfa",
+                    Text = "https://github.com/Dolfst/KiloLedger",
                     LinkColor = Color.FromArgb(200, 43, 43),
                     Left = 18,
                     Top = 80,
                     Width = 465,
                     Height = 22
                 };
-                repoLink.LinkClicked += delegate { OpenExternalUrl("https://github.com/Dolfst/alfa"); };
+                repoLink.LinkClicked += delegate { OpenExternalUrl("https://github.com/Dolfst/KiloLedger"); };
 
                 Label supportLbl = new Label
                 {
@@ -1992,14 +2010,14 @@ namespace KiloLedger.Desktop
 
                 LinkLabel supportLink = new LinkLabel
                 {
-                    Text = "https://github.com/Dolfst/alfa#support",
+                    Text = "https://github.com/Dolfst/KiloLedger#support",
                     LinkColor = Color.FromArgb(35, 51, 70),
                     Left = 18,
                     Top = 166,
                     Width = 465,
                     Height = 22
                 };
-                supportLink.LinkClicked += delegate { OpenExternalUrl("https://github.com/Dolfst/alfa#support"); };
+                supportLink.LinkClicked += delegate { OpenExternalUrl("https://github.com/Dolfst/KiloLedger#support"); };
 
                 LinkLabel boostyLink = new LinkLabel
                 {
@@ -3374,6 +3392,293 @@ namespace KiloLedger.Desktop
             }
         }
 
+        private void SyncGridToRepositoryIfLoaded()
+        {
+            if (!String.IsNullOrEmpty(repository.DirectoryPath) ||
+                carsGrid.Rows.Count > 1 || fuelGrid.Rows.Count > 1 ||
+                repairsGrid.Rows.Count > 1 || expensesGrid.Rows.Count > 1 ||
+                categoriesGrid.Rows.Count > 1 || expenseCategoriesGrid.Rows.Count > 1)
+            {
+                PullAll();
+            }
+        }
+
+        private void ShowManageExpenseCategoriesDialog()
+        {
+            try
+            {
+                SyncGridToRepositoryIfLoaded();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+                return;
+            }
+            ShowCategoryManagerDialog(
+                L10n.Get("title.expense_categories"),
+                L10n.Get("title.new_expense_category"),
+                L10n.Get("title.rename_expense_category"),
+                delegate
+                {
+                    List<string> list = new List<string>();
+                    for (int i = 0; i < repository.ExpenseCategories.Count; i++)
+                    {
+                        string[] c = RecordIds.StripId(repository.ExpenseCategories[i]);
+                        if (c.Length > 0 && !String.IsNullOrEmpty(c[0]))
+                            list.Add(c[0].Trim());
+                    }
+                    return list;
+                },
+                delegate(string name) { repository.AddExpenseCategory(name); },
+                delegate(string oldName, string newName)
+                {
+                    repository.RenameExpenseCategory(oldName, newName);
+                    if (String.Equals(expenseFilterCategoryValue, oldName, StringComparison.OrdinalIgnoreCase))
+                        expenseFilterCategoryValue = newName.Trim();
+                },
+                delegate(string name)
+                {
+                    repository.DeleteExpenseCategory(name);
+                    if (String.Equals(expenseFilterCategoryValue, name, StringComparison.OrdinalIgnoreCase))
+                        expenseFilterCategoryValue = "Все категории";
+                },
+                delegate
+                {
+                    suppressDirty = true;
+                    try
+                    {
+                        BindGrid(expenseCategoriesGrid, repository.ExpenseCategories, 1);
+                        BindGrid(expensesGrid, repository.Expenses, 6);
+                        RefreshCategoryFilterLists();
+                        ApplyExpenseFilterVisibility();
+                        RefreshSummaryText();
+                    }
+                    finally
+                    {
+                        suppressDirty = false;
+                    }
+                    MarkDirty();
+                });
+        }
+
+        private void ShowManageRepairCategoriesDialog()
+        {
+            try
+            {
+                SyncGridToRepositoryIfLoaded();
+            }
+            catch (Exception ex)
+            {
+                ShowError(ex);
+                return;
+            }
+            ShowCategoryManagerDialog(
+                L10n.Get("title.repair_categories"),
+                L10n.Get("title.new_category"),
+                L10n.Get("title.rename_category"),
+                delegate
+                {
+                    List<string> list = new List<string>();
+                    for (int i = 0; i < repository.Categories.Count; i++)
+                    {
+                        string[] c = RecordIds.StripId(repository.Categories[i]);
+                        if (c.Length > 0 && !String.IsNullOrEmpty(c[0]))
+                            list.Add(c[0].Trim());
+                    }
+                    return list;
+                },
+                delegate(string name) { repository.AddRepairCategory(name); },
+                delegate(string oldName, string newName)
+                {
+                    repository.RenameRepairCategory(oldName, newName);
+                    if (String.Equals(repairFilterCategoryValue, oldName, StringComparison.OrdinalIgnoreCase))
+                        repairFilterCategoryValue = newName.Trim();
+                },
+                delegate(string name)
+                {
+                    repository.DeleteRepairCategory(name);
+                    if (String.Equals(repairFilterCategoryValue, name, StringComparison.OrdinalIgnoreCase))
+                        repairFilterCategoryValue = "Все категории";
+                },
+                delegate
+                {
+                    suppressDirty = true;
+                    try
+                    {
+                        BindGrid(categoriesGrid, repository.Categories, 1);
+                        BindGrid(repairsGrid, repository.Repairs, 9);
+                        RefreshCategoryFilterLists();
+                        ApplyRepairFilterVisibility();
+                        RefreshSummaryText();
+                    }
+                    finally
+                    {
+                        suppressDirty = false;
+                    }
+                    MarkDirty();
+                });
+        }
+
+        private void ShowCategoryManagerDialog(
+            string title,
+            string addTitle,
+            string renameTitle,
+            Func<List<string>> getCategories,
+            Action<string> onAdd,
+            Action<string, string> onRename,
+            Action<string> onDelete,
+            Action onModified)
+        {
+            using (Form dialog = new Form())
+            {
+                dialog.Text = title;
+                dialog.Width = 430;
+                dialog.Height = 440;
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.MaximizeBox = false;
+                dialog.MinimizeBox = false;
+                dialog.BackColor = Color.FromArgb(245, 247, 250);
+                dialog.Font = new Font("Segoe UI", 9F);
+
+                ListBox listBox = new ListBox
+                {
+                    Left = 14,
+                    Top = 14,
+                    Width = 270,
+                    Height = 360,
+                    Font = new Font("Segoe UI", 10F),
+                    BackColor = Color.White
+                };
+
+                Action reloadList = delegate
+                {
+                    int sel = listBox.SelectedIndex;
+                    listBox.Items.Clear();
+                    List<string> items = getCategories();
+                    for (int i = 0; i < items.Count; i++)
+                        listBox.Items.Add(items[i]);
+                    if (sel >= 0 && sel < listBox.Items.Count)
+                        listBox.SelectedIndex = sel;
+                    else if (listBox.Items.Count > 0)
+                        listBox.SelectedIndex = 0;
+                };
+
+                reloadList();
+
+                Button btnAdd = new Button
+                {
+                    Text = L10n.Get("button.add"),
+                    Left = 296,
+                    Top = 14,
+                    Width = 104,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.FromArgb(47, 67, 91),
+                    ForeColor = Color.White
+                };
+                btnAdd.Click += delegate
+                {
+                    string name = PromptText(addTitle, L10n.Get("label.name"), "");
+                    if (String.IsNullOrEmpty(name))
+                        return;
+                    try
+                    {
+                        onAdd(name);
+                        reloadList();
+                        onModified();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, L10n.Get("title.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                Button btnRename = new Button
+                {
+                    Text = L10n.Get("button.rename"),
+                    Left = 296,
+                    Top = 54,
+                    Width = 104,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.White,
+                    ForeColor = Color.FromArgb(35, 51, 70)
+                };
+                btnRename.Click += delegate
+                {
+                    if (listBox.SelectedIndex < 0)
+                        return;
+                    string oldName = listBox.SelectedItem.ToString();
+                    string newName = PromptText(renameTitle, L10n.Get("label.new_name"), oldName);
+                    if (String.IsNullOrEmpty(newName) || newName == oldName)
+                        return;
+                    try
+                    {
+                        onRename(oldName, newName);
+                        reloadList();
+                        onModified();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, L10n.Get("title.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                Button btnDelete = new Button
+                {
+                    Text = L10n.Get("button.delete"),
+                    Left = 296,
+                    Top = 94,
+                    Width = 104,
+                    Height = 32,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = Color.White,
+                    ForeColor = Color.FromArgb(180, 40, 40)
+                };
+                btnDelete.Click += delegate
+                {
+                    if (listBox.SelectedIndex < 0)
+                        return;
+                    string name = listBox.SelectedItem.ToString();
+                    if (MessageBox.Show(
+                        L10n.Get("confirm.delete_category_detail"),
+                        title,
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question) != DialogResult.Yes)
+                        return;
+                    try
+                    {
+                        onDelete(name);
+                        reloadList();
+                        onModified();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(ex.Message, L10n.Get("title.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                };
+
+                Button btnClose = new Button
+                {
+                    Text = L10n.Get("button.close"),
+                    Left = 296,
+                    Top = 342,
+                    Width = 104,
+                    Height = 32,
+                    DialogResult = DialogResult.OK
+                };
+
+                dialog.Controls.Add(listBox);
+                dialog.Controls.Add(btnAdd);
+                dialog.Controls.Add(btnRename);
+                dialog.Controls.Add(btnDelete);
+                dialog.Controls.Add(btnClose);
+                dialog.CancelButton = btnClose;
+
+                dialog.ShowDialog(this);
+            }
+        }
 
         private void WireDirty(DataGridView grid)
         {
@@ -5512,41 +5817,79 @@ namespace KiloLedger.Desktop
             SetStatus((L10n.Get("label.error_colon") + " ") + ex.Message);
         }
 
-        private void MileageCellEndEdit(object sender, DataGridViewCellEventArgs e)
+        private void MileageCellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
         {
-            if (suppressingMileagePrompt || e.RowIndex < 0 || e.ColumnIndex != 2)
+            if (suppressingMileagePrompt || e.RowIndex < 0 ||
+                (e.ColumnIndex != 0 && e.ColumnIndex != 1 && e.ColumnIndex != 2))
                 return;
             DataGridView grid = sender as DataGridView;
-            if (grid == null)
+            if (grid == null || e.RowIndex >= grid.Rows.Count)
+                return;
+            mileageEditGrid = grid;
+            mileageEditRow = e.RowIndex;
+            mileageEditCol = e.ColumnIndex;
+            mileageEditPrevValue = grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value;
+        }
+
+        private void MileageCellEndEdit(object sender, DataGridViewCellEventArgs e)
+        {
+            if (suppressingMileagePrompt || e.RowIndex < 0 ||
+                (e.ColumnIndex != 0 && e.ColumnIndex != 1 && e.ColumnIndex != 2))
+                return;
+            DataGridView grid = sender as DataGridView;
+            if (grid == null || e.RowIndex >= grid.Rows.Count)
                 return;
             DataGridViewRow row = grid.Rows[e.RowIndex];
             if (row.IsNewRow)
                 return;
             string car = CellText(row, 1);
             string kmText = CellText(row, 2);
-            if (Object.ReferenceEquals(grid, repairsGrid) && kmText.Length == 0)
+            if (car.Length == 0 || kmText.Length == 0)
+                return;
+            DateTime rowDate;
+            if (!TryParseGridDate(CellText(row, 0), out rowDate))
                 return;
             decimal newKm;
             if (!KiloLedgerCodec.TryNumber(kmText, out newKm) || newKm < 0)
                 return;
-            string fileName = Object.ReferenceEquals(grid, fuelGrid) ? "fuel.dat" : "repairs.dat";
-            decimal last = LastKnownMileageFromGrids(car, grid, e.RowIndex);
-            string warning = FormatMileageWarning(newKm, last);
+            decimal prevKm;
+            decimal nextKm;
+            FindMileageNeighborsFromGrids(car, rowDate, grid, e.RowIndex, false, out prevKm, out nextKm);
+            string warning = FormatMileageWarning(newKm, prevKm, nextKm);
             if (warning == null)
+            {
+                mileageEditGrid = null;
                 return;
+            }
             if (MessageBox.Show(this, warning, L10n.Get("label.odometer"), MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            {
+                mileageEditGrid = null;
                 return;
+            }
             suppressingMileagePrompt = true;
             try
             {
-                // Revert to last known when user declines (or clear if none).
-                row.Cells[2].Value = last >= 0
-                    ? last.ToString("0.##", CultureInfo.InvariantCulture)
-                    : "";
+                bool hasRecordedPrev = Object.ReferenceEquals(mileageEditGrid, grid) &&
+                    mileageEditRow == e.RowIndex && mileageEditCol == e.ColumnIndex;
+                if (e.ColumnIndex == 2)
+                {
+                    if (hasRecordedPrev && mileageEditPrevValue != null &&
+                        Convert.ToString(mileageEditPrevValue).Trim().Length > 0)
+                        row.Cells[2].Value = mileageEditPrevValue;
+                    else
+                        row.Cells[2].Value = (prevKm >= 0 && (nextKm < 0 || prevKm <= nextKm))
+                            ? prevKm.ToString("0.##", CultureInfo.InvariantCulture)
+                            : "";
+                }
+                else if (hasRecordedPrev)
+                {
+                    row.Cells[e.ColumnIndex].Value = mileageEditPrevValue;
+                }
             }
             finally
             {
+                mileageEditGrid = null;
                 suppressingMileagePrompt = false;
             }
         }
@@ -5571,14 +5914,19 @@ namespace KiloLedger.Desktop
                 string kmText = CellText(row, 2);
                 if (fileName == "repairs.dat" && kmText.Length == 0)
                     continue;
+                DateTime rowDate;
+                if (!TryParseGridDate(CellText(row, 0), out rowDate))
+                    continue;
                 decimal newKm;
                 if (car.Length == 0 || !KiloLedgerCodec.TryNumber(kmText, out newKm) || newKm < 0)
                     continue;
-                decimal lastExcluding = LastKnownMileageFromGrids(car, grid, i);
-                string warning = FormatMileageWarning(newKm, lastExcluding);
+                decimal prevKm;
+                decimal nextKm;
+                FindMileageNeighborsFromGrids(car, rowDate, grid, i, false, out prevKm, out nextKm);
+                string warning = FormatMileageWarning(newKm, prevKm, -1);
                 if (warning == null)
                     continue;
-                string context = fileName == "fuel.dat" ? "Заправка" : L10n.Get("tab.repairs");
+                string context = fileName == "fuel.dat" ? L10n.Get("label.fuel_entry") : L10n.Get("tab.repairs");
                 string message = context + " " + CellText(row, 0) + " / " + car + ":\r\n" + warning;
                 if (MessageBox.Show(this, message, L10n.Get("label.odometer"), MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -5587,15 +5935,37 @@ namespace KiloLedger.Desktop
             return true;
         }
 
-        private decimal LastKnownMileageFromGrids(string car, DataGridView excludeGrid, int excludeRow)
+        private void FindMileageNeighborsFromGrids(
+            string car,
+            DateTime targetDate,
+            DataGridView excludeGrid,
+            int excludeRow,
+            bool includeSameDateAsPrev,
+            out decimal prevKm,
+            out decimal nextKm)
         {
-            decimal best = -1;
-            ScanMileageGrid(fuelGrid, car, Object.ReferenceEquals(excludeGrid, fuelGrid) ? excludeRow : -1, ref best);
-            ScanMileageGrid(repairsGrid, car, Object.ReferenceEquals(excludeGrid, repairsGrid) ? excludeRow : -1, ref best);
-            return best;
+            DateTime bestPrevDate = DateTime.MinValue;
+            DateTime bestNextDate = DateTime.MaxValue;
+            prevKm = -1;
+            nextKm = -1;
+            ScanMileageNeighbors(fuelGrid, car, targetDate,
+                Object.ReferenceEquals(excludeGrid, fuelGrid) ? excludeRow : -1,
+                includeSameDateAsPrev, ref bestPrevDate, ref prevKm, ref bestNextDate, ref nextKm);
+            ScanMileageNeighbors(repairsGrid, car, targetDate,
+                Object.ReferenceEquals(excludeGrid, repairsGrid) ? excludeRow : -1,
+                includeSameDateAsPrev, ref bestPrevDate, ref prevKm, ref bestNextDate, ref nextKm);
         }
 
-        private static void ScanMileageGrid(DataGridView grid, string car, int excludeRow, ref decimal best)
+        private static void ScanMileageNeighbors(
+            DataGridView grid,
+            string car,
+            DateTime targetDate,
+            int excludeRow,
+            bool includeSameDateAsPrev,
+            ref DateTime bestPrevDate,
+            ref decimal prevKm,
+            ref DateTime bestNextDate,
+            ref decimal nextKm)
         {
             for (int i = 0; i < grid.Rows.Count; i++)
             {
@@ -5606,23 +5976,87 @@ namespace KiloLedger.Desktop
                     continue;
                 if (!String.Equals(CellText(row, 1), car, StringComparison.OrdinalIgnoreCase))
                     continue;
+                DateTime otherDate;
+                if (!TryParseGridDate(CellText(row, 0), out otherDate))
+                    continue;
                 decimal km;
                 if (!KiloLedgerCodec.TryNumber(CellText(row, 2), out km) || km < 0)
                     continue;
-                if (km >= best)
-                    best = km;
+                if (otherDate < targetDate || (includeSameDateAsPrev && otherDate == targetDate))
+                {
+                    if (prevKm < 0 || otherDate > bestPrevDate || (otherDate == bestPrevDate && km > prevKm))
+                    {
+                        bestPrevDate = otherDate;
+                        prevKm = km;
+                    }
+                }
+                else if (otherDate > targetDate)
+                {
+                    if (nextKm < 0 || otherDate < bestNextDate || (otherDate == bestNextDate && km < nextKm))
+                    {
+                        bestNextDate = otherDate;
+                        nextKm = km;
+                    }
+                }
             }
         }
 
-        private static string FormatMileageWarning(decimal newKm, decimal lastKnown)
+        private decimal LatestMileageFromGrids(string car)
         {
-            if (lastKnown < 0)
-                return null;
-            string x = lastKnown.ToString("0.##", CultureInfo.InvariantCulture);
-            if (newKm < lastKnown)
-                return L10n.Get("warn.odometer_lower_open") + x + L10n.Get("confirm.save_anyway_suffix");
-            if (newKm - lastKnown > 5000m)
-                return L10n.Get("warn.odometer_jump_open") + x +
+            DateTime bestDate = DateTime.MinValue;
+            decimal bestKm = -1;
+            ScanLatestMileage(fuelGrid, car, ref bestDate, ref bestKm);
+            ScanLatestMileage(repairsGrid, car, ref bestDate, ref bestKm);
+            return bestKm;
+        }
+
+        private static void ScanLatestMileage(DataGridView grid, string car,
+            ref DateTime bestDate, ref decimal bestKm)
+        {
+            for (int i = 0; i < grid.Rows.Count; i++)
+            {
+                DataGridViewRow row = grid.Rows[i];
+                if (row.IsNewRow)
+                    continue;
+                if (!String.Equals(CellText(row, 1), car, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                decimal km;
+                if (!KiloLedgerCodec.TryNumber(CellText(row, 2), out km) || km < 0)
+                    continue;
+                DateTime date;
+                if (!TryParseGridDate(CellText(row, 0), out date))
+                    date = DateTime.MinValue;
+                if (bestKm < 0 || date > bestDate || (date == bestDate && km > bestKm))
+                {
+                    bestDate = date;
+                    bestKm = km;
+                }
+            }
+        }
+
+        private static bool TryParseGridDate(string text, out DateTime date)
+        {
+            date = DateTime.MinValue;
+            string normalized = KiloLedgerCodec.NormalizeDate(text);
+            if (String.IsNullOrEmpty(normalized))
+                return false;
+            return DateTime.TryParseExact(normalized, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out date);
+        }
+
+        private static string FormatMileageWarning(decimal newKm, decimal prevKm, decimal nextKm)
+        {
+            if (prevKm >= 0 && newKm < prevKm)
+                return L10n.Get("warn.odometer_lower_open") +
+                    prevKm.ToString("0.##", CultureInfo.InvariantCulture) +
+                    L10n.Get("confirm.save_anyway_suffix");
+            if (nextKm >= 0 && newKm > nextKm)
+                return L10n.Get("warn.odometer_higher_than_next_open") +
+                    nextKm.ToString("0.##", CultureInfo.InvariantCulture) +
+                    L10n.Get("confirm.save_anyway_suffix");
+            if (prevKm >= 0 && newKm - prevKm > 5000m)
+                return L10n.Get("warn.odometer_jump_open") +
+                    prevKm.ToString("0.##", CultureInfo.InvariantCulture) +
                     L10n.Get("confirm.save_anyway_suffix");
             return null;
         }

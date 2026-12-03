@@ -14,7 +14,7 @@ namespace KiloLedger.Desktop
     internal sealed class GoogleSyncWizardForm : Form
     {
         private const string ReadmeUrl =
-            "https://github.com/Dolfst/alfa/blob/main/google-sync/README.md";
+            "https://github.com/Dolfst/KiloLedger/blob/main/google-sync/README.md";
 
         private readonly GoogleSyncSettings settings;
         private int step;

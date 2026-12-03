@@ -1,8 +1,8 @@
 # Build output
 /Alfa156.Android/bin/
 /Alfa156.Android/obj/
-/Alfa156.Desktop/bin/
-/Alfa156.Desktop/obj/
+/KiloLedger.Desktop/bin/
+/KiloLedger.Desktop/obj/
 /KiloLedger/KiloLedger/bin/
 /KiloLedger/KiloLedger/obj/
 *.SdkResolver.*.proj.Backup.tmp
