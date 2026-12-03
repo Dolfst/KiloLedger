@@ -176,6 +176,6 @@ internal static class ForecastInsights
 
     private static string Money(decimal value)
     {
-        return value.ToString("0.##", CultureInfo.InvariantCulture);
+        return NumberFormat.Money(value);
     }
 }

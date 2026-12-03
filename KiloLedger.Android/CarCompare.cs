@@ -193,12 +193,11 @@ internal static class CarCompare
 
     private static bool TryNumber(string value, out decimal number)
     {
-        return Decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out number);
+        return NumberFormat.TryNumber(value, out number);
     }
 
     private static decimal NumberOrZero(string value)
     {
-        decimal n;
-        return TryNumber(value, out n) ? n : 0;
+        return NumberFormat.NumberOrZero(value);
     }
 }

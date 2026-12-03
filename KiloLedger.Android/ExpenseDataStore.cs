@@ -47,134 +47,73 @@ internal static class ExpenseDataStore
 
     internal static void EnsureRepairCategories(string directory)
     {
-        string path = Path.Combine(directory, ExpenseDataCodec.RepairCategoriesFile);
-        List<string> categories = new List<string>();
-        bool changed = !File.Exists(path);
-        if (File.Exists(path))
-        {
-            List<string[]> rows = ExpenseDataCodec.ReadRows(path);
-            for (int i = 0; i < rows.Count; i++)
-            {
-                if (!ExpenseDataCodec.IsValidCategoryRow(rows[i]))
-                    throw new InvalidDataException((L10n.Get("error.invalid_record_in") + " ") +
-                        ExpenseDataCodec.RepairCategoriesFile + ".");
-                if (!RecordIds.HasId(rows[i]))
-                    changed = true;
-                if (ContainsCategory(categories, rows[i][0]))
-                    changed = true;
-                else
-                    categories.Add(rows[i][0]);
-            }
-        }
-        else
-        {
-            for (int i = 0; i < DefaultRepairCategories.Length; i++)
-                AddUniqueCategory(categories, DefaultRepairCategories[i]);
-        }
-
-        List<string[]> repairs = Load(directory, "repairs.dat");
-        for (int i = 0; i < repairs.Count; i++)
-        {
-            if (repairs[i][3].Length == 0 || ContainsCategory(categories, repairs[i][3]))
-                continue;
-            categories.Add(repairs[i][3]);
-            changed = true;
-        }
-        if (changed)
-            SaveRepairCategories(directory, categories);
+        EnsureCategories(directory, ExpenseDataCodec.RepairCategoriesFile,
+            DefaultRepairCategories, "repairs.dat", 3, false);
     }
 
     internal static List<string> LoadRepairCategories(string directory)
     {
-        EnsureRepairCategories(directory);
-        List<string[]> rows = ExpenseDataCodec.ReadRows(
-            Path.Combine(directory, ExpenseDataCodec.RepairCategoriesFile));
-        List<string> categories = new List<string>();
-        for (int i = 0; i < rows.Count; i++)
-            categories.Add(rows[i][0]);
-        return categories;
+        return LoadCategories(directory, ExpenseDataCodec.RepairCategoriesFile,
+            DefaultRepairCategories, "repairs.dat", 3, false);
     }
 
     internal static void AddRepairCategory(string directory, string name)
     {
-        name = ValidateRepairCategoryName(name);
-        List<string> categories = LoadRepairCategories(directory);
-        if (ContainsCategory(categories, name))
-            throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
-        categories.Add(name);
-        SaveRepairCategories(directory, categories);
+        AddCategory(directory, name, ExpenseDataCodec.RepairCategoriesFile,
+            DefaultRepairCategories, "repairs.dat", 3, false);
     }
 
     internal static void RenameRepairCategory(string directory, string oldName, string newName)
     {
-        newName = ValidateRepairCategoryName(newName);
-        List<string> categories = LoadRepairCategories(directory);
-        int categoryIndex = FindCategory(categories, oldName);
-        if (categoryIndex < 0)
-            throw new InvalidOperationException(L10n.Get("error.category_missing"));
-        if (String.Equals(categories[categoryIndex], newName, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(L10n.Get("error.same_name"));
-        if (ContainsCategory(categories, newName))
-            throw new InvalidOperationException(L10n.Get("error.category_exists"));
-
-        string previousName = categories[categoryIndex];
-        List<string> previousCategories = new List<string>(categories);
-        List<string[]> repairs = Load(directory, "repairs.dat");
-        for (int i = 0; i < repairs.Count; i++)
-            if (String.Equals(repairs[i][3], previousName, StringComparison.OrdinalIgnoreCase))
-                repairs[i][3] = newName;
-
-        categories[categoryIndex] = newName;
-        SaveRepairCategories(directory, categories);
-        try
-        {
-            ExpenseDataCodec.SaveRows(Path.Combine(directory, "repairs.dat"), repairs);
-        }
-        catch (Exception renameError)
-        {
-            try
-            {
-                SaveRepairCategories(directory, previousCategories);
-            }
-            catch (Exception rollbackError)
-            {
-                throw new IOException((L10n.Get("error.rename_category_failed") + " ") +
-                    renameError.Message + (L10n.Get("error.rollback_categories_failed") + " ") +
-                    rollbackError.Message);
-            }
-            throw;
-        }
+        RenameCategory(directory, oldName, newName, ExpenseDataCodec.RepairCategoriesFile,
+            DefaultRepairCategories, "repairs.dat", 3, false);
     }
 
     internal static void DeleteRepairCategory(string directory, string name)
     {
-        List<string> categories = LoadRepairCategories(directory);
-        int categoryIndex = FindCategory(categories, name);
-        if (categoryIndex < 0)
-            throw new InvalidOperationException(L10n.Get("error.category_missing"));
-        List<string[]> repairs = Load(directory, "repairs.dat");
-        for (int i = 0; i < repairs.Count; i++)
-            if (String.Equals(repairs[i][3], categories[categoryIndex], StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException(
-                    L10n.Get("error.move_records_from_category"));
-        List<string[]> categoryRows = ExpenseDataCodec.ReadRows(
-            Path.Combine(directory, ExpenseDataCodec.RepairCategoriesFile));
-        string deletedId = null;
-        for (int i = 0; i < categoryRows.Count; i++)
-            if (String.Equals(categoryRows[i][0], categories[categoryIndex], StringComparison.OrdinalIgnoreCase))
-            {
-                deletedId = RecordIds.GetId(categoryRows[i]);
-                break;
-            }
-        categories.RemoveAt(categoryIndex);
-        SaveRepairCategories(directory, categories);
-        if (deletedId != null)
-            RecordIds.AddTombstone(directory, ExpenseDataCodec.RepairCategoriesFile, deletedId);
+        DeleteCategory(directory, name, ExpenseDataCodec.RepairCategoriesFile,
+            DefaultRepairCategories, "repairs.dat", 3, false);
     }
 
     internal static void EnsureExpenseCategories(string directory)
     {
-        string path = Path.Combine(directory, ExpenseDataCodec.ExpenseCategoriesFile);
+        EnsureCategories(directory, ExpenseDataCodec.ExpenseCategoriesFile,
+            DefaultExpenseCategories, ExpenseDataCodec.ExpensesFile, 2, true);
+    }
+
+    internal static List<string> LoadExpenseCategories(string directory)
+    {
+        return LoadCategories(directory, ExpenseDataCodec.ExpenseCategoriesFile,
+            DefaultExpenseCategories, ExpenseDataCodec.ExpensesFile, 2, true);
+    }
+
+    internal static void AddExpenseCategory(string directory, string name)
+    {
+        AddCategory(directory, name, ExpenseDataCodec.ExpenseCategoriesFile,
+            DefaultExpenseCategories, ExpenseDataCodec.ExpensesFile, 2, true);
+    }
+
+    internal static void RenameExpenseCategory(string directory, string oldName, string newName)
+    {
+        RenameCategory(directory, oldName, newName, ExpenseDataCodec.ExpenseCategoriesFile,
+            DefaultExpenseCategories, ExpenseDataCodec.ExpensesFile, 2, true);
+    }
+
+    internal static void DeleteExpenseCategory(string directory, string name)
+    {
+        DeleteCategory(directory, name, ExpenseDataCodec.ExpenseCategoriesFile,
+            DefaultExpenseCategories, ExpenseDataCodec.ExpensesFile, 2, true);
+    }
+
+    private static void EnsureCategories(
+        string directory,
+        string categoryFile,
+        string[] defaults,
+        string recordsFile,
+        int categoryColumn,
+        bool recordsOptional)
+    {
+        string path = Path.Combine(directory, categoryFile);
         List<string> categories = new List<string>();
         bool changed = !File.Exists(path);
         if (File.Exists(path))
@@ -184,7 +123,7 @@ internal static class ExpenseDataStore
             {
                 if (!ExpenseDataCodec.IsValidCategoryRow(rows[i]))
                     throw new InvalidDataException((L10n.Get("error.invalid_record_in") + " ") +
-                        ExpenseDataCodec.ExpenseCategoriesFile + ".");
+                        categoryFile + ".");
                 if (!RecordIds.HasId(rows[i]))
                     changed = true;
                 if (ContainsCategory(categories, rows[i][0]))
@@ -195,48 +134,70 @@ internal static class ExpenseDataStore
         }
         else
         {
-            for (int i = 0; i < DefaultExpenseCategories.Length; i++)
-                AddUniqueCategory(categories, DefaultExpenseCategories[i]);
+            for (int i = 0; i < defaults.Length; i++)
+                AddUniqueCategory(categories, defaults[i]);
         }
 
-        List<string[]> expenses = LoadOptional(directory, ExpenseDataCodec.ExpensesFile);
-        for (int i = 0; i < expenses.Count; i++)
+        List<string[]> records = recordsOptional
+            ? LoadOptional(directory, recordsFile)
+            : Load(directory, recordsFile);
+        for (int i = 0; i < records.Count; i++)
         {
-            if (expenses[i].Length < 3 || expenses[i][2].Length == 0 ||
-                ContainsCategory(categories, expenses[i][2]))
+            if (records[i].Length <= categoryColumn || records[i][categoryColumn].Length == 0 ||
+                ContainsCategory(categories, records[i][categoryColumn]))
                 continue;
-            categories.Add(expenses[i][2]);
+            categories.Add(records[i][categoryColumn]);
             changed = true;
         }
         if (changed)
-            SaveExpenseCategories(directory, categories);
+            SaveNamedCategories(directory, categoryFile, categories);
     }
 
-    internal static List<string> LoadExpenseCategories(string directory)
+    private static List<string> LoadCategories(
+        string directory,
+        string categoryFile,
+        string[] defaults,
+        string recordsFile,
+        int categoryColumn,
+        bool recordsOptional)
     {
-        EnsureExpenseCategories(directory);
-        List<string[]> rows = ExpenseDataCodec.ReadRows(
-            Path.Combine(directory, ExpenseDataCodec.ExpenseCategoriesFile));
+        EnsureCategories(directory, categoryFile, defaults, recordsFile, categoryColumn, recordsOptional);
+        List<string[]> rows = ExpenseDataCodec.ReadRows(Path.Combine(directory, categoryFile));
         List<string> categories = new List<string>();
         for (int i = 0; i < rows.Count; i++)
             categories.Add(rows[i][0]);
         return categories;
     }
 
-    internal static void AddExpenseCategory(string directory, string name)
+    private static void AddCategory(
+        string directory,
+        string name,
+        string categoryFile,
+        string[] defaults,
+        string recordsFile,
+        int categoryColumn,
+        bool recordsOptional)
     {
         name = ValidateRepairCategoryName(name);
-        List<string> categories = LoadExpenseCategories(directory);
+        List<string> categories = LoadCategories(directory, categoryFile, defaults, recordsFile, categoryColumn, recordsOptional);
         if (ContainsCategory(categories, name))
             throw new InvalidOperationException(L10n.Get("error.category_duplicate"));
         categories.Add(name);
-        SaveExpenseCategories(directory, categories);
+        SaveNamedCategories(directory, categoryFile, categories);
     }
 
-    internal static void RenameExpenseCategory(string directory, string oldName, string newName)
+    private static void RenameCategory(
+        string directory,
+        string oldName,
+        string newName,
+        string categoryFile,
+        string[] defaults,
+        string recordsFile,
+        int categoryColumn,
+        bool recordsOptional)
     {
         newName = ValidateRepairCategoryName(newName);
-        List<string> categories = LoadExpenseCategories(directory);
+        List<string> categories = LoadCategories(directory, categoryFile, defaults, recordsFile, categoryColumn, recordsOptional);
         int categoryIndex = FindCategory(categories, oldName);
         if (categoryIndex < 0)
             throw new InvalidOperationException(L10n.Get("error.category_missing"));
@@ -247,22 +208,25 @@ internal static class ExpenseDataStore
 
         string previousName = categories[categoryIndex];
         List<string> previousCategories = new List<string>(categories);
-        List<string[]> expenses = LoadOptional(directory, ExpenseDataCodec.ExpensesFile);
-        for (int i = 0; i < expenses.Count; i++)
-            if (String.Equals(expenses[i][2], previousName, StringComparison.OrdinalIgnoreCase))
-                expenses[i][2] = newName;
+        List<string[]> records = recordsOptional
+            ? LoadOptional(directory, recordsFile)
+            : Load(directory, recordsFile);
+        for (int i = 0; i < records.Count; i++)
+            if (records[i].Length > categoryColumn &&
+                String.Equals(records[i][categoryColumn], previousName, StringComparison.OrdinalIgnoreCase))
+                records[i][categoryColumn] = newName;
 
         categories[categoryIndex] = newName;
-        SaveExpenseCategories(directory, categories);
+        SaveNamedCategories(directory, categoryFile, categories);
         try
         {
-            ExpenseDataCodec.SaveRows(Path.Combine(directory, ExpenseDataCodec.ExpensesFile), expenses);
+            ExpenseDataCodec.SaveRows(Path.Combine(directory, recordsFile), records);
         }
         catch (Exception renameError)
         {
             try
             {
-                SaveExpenseCategories(directory, previousCategories);
+                SaveNamedCategories(directory, categoryFile, previousCategories);
             }
             catch (Exception rollbackError)
             {
@@ -274,19 +238,28 @@ internal static class ExpenseDataStore
         }
     }
 
-    internal static void DeleteExpenseCategory(string directory, string name)
+    private static void DeleteCategory(
+        string directory,
+        string name,
+        string categoryFile,
+        string[] defaults,
+        string recordsFile,
+        int categoryColumn,
+        bool recordsOptional)
     {
-        List<string> categories = LoadExpenseCategories(directory);
+        List<string> categories = LoadCategories(directory, categoryFile, defaults, recordsFile, categoryColumn, recordsOptional);
         int categoryIndex = FindCategory(categories, name);
         if (categoryIndex < 0)
             throw new InvalidOperationException(L10n.Get("error.category_missing"));
-        List<string[]> expenses = LoadOptional(directory, ExpenseDataCodec.ExpensesFile);
-        for (int i = 0; i < expenses.Count; i++)
-            if (String.Equals(expenses[i][2], categories[categoryIndex], StringComparison.OrdinalIgnoreCase))
+        List<string[]> records = recordsOptional
+            ? LoadOptional(directory, recordsFile)
+            : Load(directory, recordsFile);
+        for (int i = 0; i < records.Count; i++)
+            if (records[i].Length > categoryColumn &&
+                String.Equals(records[i][categoryColumn], categories[categoryIndex], StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(
                     L10n.Get("error.move_records_from_category"));
-        List<string[]> categoryRows = ExpenseDataCodec.ReadRows(
-            Path.Combine(directory, ExpenseDataCodec.ExpenseCategoriesFile));
+        List<string[]> categoryRows = ExpenseDataCodec.ReadRows(Path.Combine(directory, categoryFile));
         string deletedId = null;
         for (int i = 0; i < categoryRows.Count; i++)
             if (String.Equals(categoryRows[i][0], categories[categoryIndex], StringComparison.OrdinalIgnoreCase))
@@ -295,9 +268,9 @@ internal static class ExpenseDataStore
                 break;
             }
         categories.RemoveAt(categoryIndex);
-        SaveExpenseCategories(directory, categories);
+        SaveNamedCategories(directory, categoryFile, categories);
         if (deletedId != null)
-            RecordIds.AddTombstone(directory, ExpenseDataCodec.ExpenseCategoriesFile, deletedId);
+            RecordIds.AddTombstone(directory, categoryFile, deletedId);
     }
 
     internal static List<string[]> LoadOptional(string directory, string fileName)

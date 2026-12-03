@@ -64,10 +64,10 @@ internal static class XlsxExchange
         List<string[]> categoriesRaw = categoriesName == null ? new List<string[]>() :
             ReadNamedSheetOptional(zip, sheetMap, new string[] { categoriesName }, 3);
 
-        List<string[]> fuel = DengiFormat.MapFuel(PrependIfNeeded(fuelRaw, false), DengiFormat.CarFromSheetName(fuelName, defaultCar));
-        List<string[]> repairs = DengiFormat.MapRepairs(PrependIfNeeded(repairRaw, false), DengiFormat.CarFromSheetName(repairName, defaultCar));
-        List<string[]> utilities = DengiFormat.MapUtilities(PrependIfNeeded(utilitiesRaw, false));
-        List<string[]> categories = DengiFormat.MapCategories(PrependIfNeeded(categoriesRaw, false));
+        List<string[]> fuel = DengiFormat.MapFuel(fuelRaw, DengiFormat.CarFromSheetName(fuelName, defaultCar));
+        List<string[]> repairs = DengiFormat.MapRepairs(repairRaw, DengiFormat.CarFromSheetName(repairName, defaultCar));
+        List<string[]> utilities = DengiFormat.MapUtilities(utilitiesRaw);
+        List<string[]> categories = DengiFormat.MapCategories(categoriesRaw);
 
         SaveAll(destinationDirectory, cars, fuel, repairs, utilities, categories, new List<string[]>(), new List<string[]>());
     }
@@ -117,11 +117,6 @@ internal static class XlsxExchange
             }
         }
         return null;
-    }
-
-    private static List<string[]> PrependIfNeeded(List<string[]> rows, bool unused)
-    {
-        return rows ?? new List<string[]>();
     }
 
     private static Dictionary<string, string> ReadSheetMap(ZipArchive zip)

@@ -286,7 +286,7 @@ internal sealed class SyncJournal
     public int Conflicts;
     public int ConflictKeptLocal;
     public int ConflictKeptIncoming;
-    public int ConflictMerged;
+    public int ConflictMerged = 0;
     public int KeptLocalOnly;
     public readonly List<string> Examples = new List<string>();
     public string SafetyPath;
