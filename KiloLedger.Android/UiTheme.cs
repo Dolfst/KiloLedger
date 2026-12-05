@@ -52,7 +52,7 @@ internal static class UiTheme
         button.SetAllCaps(false);
         button.SetMinHeight(Dp(context, 34));
         button.SetMinimumHeight(Dp(context, 34));
-        button.SetPadding(Dp(context, 6), Dp(2), Dp(6), Dp(2));
+        button.SetPadding(Dp(context, 6), Dp(context, 2), Dp(context, 6), Dp(context, 2));
         if (!String.IsNullOrEmpty(iconKind))
         {
             button.Tag = iconKind;
@@ -70,7 +70,7 @@ internal static class UiTheme
         button.TextSize = 11;
         button.SetMinHeight(Dp(context, 42));
         button.SetMinimumHeight(Dp(context, 42));
-        button.SetPadding(Dp(context, 4), Dp(3), Dp(4), Dp(3));
+        button.SetPadding(Dp(context, 4), Dp(context, 3), Dp(context, 4), Dp(context, 3));
         button.SetAllCaps(false);
         if (!String.IsNullOrEmpty(iconKind))
         {
