@@ -67,8 +67,8 @@ internal static class UiTheme
         Button button = new Button(context);
         button.Text = text;
         button.TextSize = 12;
-        button.SetMinHeight(Dp(context, 64));
-        button.SetPadding(Dp(context, 4), Dp(context, 8), Dp(context, 4), Dp(context, 8));
+        button.SetMinHeight(Dp(context, 48));
+        button.SetPadding(Dp(context, 4), Dp(context, 4), Dp(context, 4), Dp(context, 4));
         button.SetAllCaps(false);
         if (!String.IsNullOrEmpty(iconKind))
         {

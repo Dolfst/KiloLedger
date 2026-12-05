@@ -234,10 +234,11 @@ public sealed partial class MainActivity : Activity
 
     private void CreateLayout()
     {
-        ScrollView mainScroll = new ScrollView(this);
-        mainScroll.LayoutParameters = new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MatchParent,
-            ViewGroup.LayoutParams.MatchParent);
+        float density = Resources.DisplayMetrics != null ? Resources.DisplayMetrics.Density : 1f;
+        int screenHeightDp = density > 0 && Resources.DisplayMetrics != null
+            ? (int)(Resources.DisplayMetrics.HeightPixels / density)
+            : 800;
+        bool compactHeight = screenHeightDp < 540;
 
         LinearLayout root = new LinearLayout(this);
         root.Orientation = Orientation.Vertical;
@@ -245,8 +246,7 @@ public sealed partial class MainActivity : Activity
         root.SetBackgroundColor(UiTheme.CanvasBackground);
         root.LayoutParameters = new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MatchParent,
-            ViewGroup.LayoutParams.WrapContent);
-        mainScroll.AddView(root);
+            compactHeight ? ViewGroup.LayoutParams.WrapContent : ViewGroup.LayoutParams.MatchParent);
 
         LinearLayout titleRow = UiTheme.NewRow(this);
         titleRow.SetGravity(GravityFlags.CenterVertical);
@@ -341,10 +341,95 @@ public sealed partial class MainActivity : Activity
 
         recordList = new ListView(this);
         recordList.ChoiceMode = ChoiceMode.Single;
+        recordList.ScrollbarFadingEnabled = false;
+        recordList.NestedScrollingEnabled = true;
         recordList.ItemClick += RecordSelected;
-        root.AddView(recordList, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
-        SetContentView(mainScroll);
+
+        if (compactHeight)
+        {
+            int heightPx = Resources.DisplayMetrics != null ? Resources.DisplayMetrics.HeightPixels : Dp(480);
+            int listHeight = Math.Max(Dp(260), (int)(heightPx * 0.65f));
+            recordList.Touch += delegate(object sender, View.TouchEventArgs e)
+            {
+                if (e.Event != null)
+                {
+                    var parent = recordList.Parent;
+                    if (parent != null)
+                    {
+                        if (e.Event.ActionMasked == MotionEventActions.Down ||
+                            e.Event.ActionMasked == MotionEventActions.Move)
+                            parent.RequestDisallowInterceptTouchEvent(true);
+                        else if (e.Event.ActionMasked == MotionEventActions.Up ||
+                                 e.Event.ActionMasked == MotionEventActions.Cancel)
+                            parent.RequestDisallowInterceptTouchEvent(false);
+                    }
+                }
+                e.Handled = false;
+            };
+            root.AddView(recordList, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent, listHeight));
+
+            ScrollView mainScroll = new ScrollView(this);
+            mainScroll.SetBackgroundColor(UiTheme.CanvasBackground);
+            mainScroll.SetClipToPadding(false);
+            mainScroll.LayoutParameters = new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent,
+                ViewGroup.LayoutParams.MatchParent);
+            mainScroll.SetOnApplyWindowInsetsListener(new SystemBarsInsetsListener(0, 0, 0, 0));
+            mainScroll.AddView(root);
+            SetContentView(mainScroll);
+        }
+        else
+        {
+            root.AddView(recordList, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent, 0, 1f));
+            root.SetOnApplyWindowInsetsListener(
+                new SystemBarsInsetsListener(Dp(12), Dp(8), Dp(12), Dp(4)));
+            SetContentView(root);
+        }
+    }
+
+    private sealed class SystemBarsInsetsListener : Java.Lang.Object, View.IOnApplyWindowInsetsListener
+    {
+        private readonly int baseLeft;
+        private readonly int baseTop;
+        private readonly int baseRight;
+        private readonly int baseBottom;
+
+        public SystemBarsInsetsListener(int left, int top, int right, int bottom)
+        {
+            baseLeft = left;
+            baseTop = top;
+            baseRight = right;
+            baseBottom = bottom;
+        }
+
+        public WindowInsets OnApplyWindowInsets(View v, WindowInsets insets)
+        {
+            int left = 0;
+            int top = 0;
+            int right = 0;
+            int bottom = 0;
+            if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                var barInsets = insets.GetInsets(WindowInsets.Type.SystemBars());
+                left = barInsets.Left;
+                top = barInsets.Top;
+                right = barInsets.Right;
+                bottom = barInsets.Bottom;
+            }
+            else
+            {
+#pragma warning disable CA1422
+                left = insets.SystemWindowInsetLeft;
+                top = insets.SystemWindowInsetTop;
+                right = insets.SystemWindowInsetRight;
+                bottom = insets.SystemWindowInsetBottom;
+#pragma warning restore CA1422
+            }
+            v.SetPadding(baseLeft + left, baseTop + top, baseRight + right, baseBottom + bottom);
+            return insets;
+        }
     }
 
     private void ShowDataMenu()
