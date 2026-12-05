@@ -242,7 +242,7 @@ public sealed partial class MainActivity : Activity
 
         LinearLayout root = new LinearLayout(this);
         root.Orientation = Orientation.Vertical;
-        root.SetPadding(Dp(12), Dp(8), Dp(12), Dp(4));
+        root.SetPadding(Dp(12), Dp(4), Dp(12), Dp(4));
         root.SetBackgroundColor(UiTheme.CanvasBackground);
         root.LayoutParameters = new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MatchParent,
@@ -253,10 +253,10 @@ public sealed partial class MainActivity : Activity
         ImageView logo = new ImageView(this);
         logo.SetImageResource(Resource.Drawable.brand_logo);
         logo.SetScaleType(ImageView.ScaleType.FitCenter);
-        titleRow.AddView(logo, new LinearLayout.LayoutParams(Dp(38), Dp(38)));
+        titleRow.AddView(logo, new LinearLayout.LayoutParams(Dp(32), Dp(32)));
         TextView title = new TextView(this);
         title.Text = "  KiloLedger";
-        title.TextSize = 22;
+        title.TextSize = 20;
         title.SetTypeface(title.Typeface, AndroidTypefaceStyle.Bold);
         title.SetTextColor(UiTheme.BrandRed);
         titleRow.AddView(title, new LinearLayout.LayoutParams(0,
@@ -269,7 +269,7 @@ public sealed partial class MainActivity : Activity
 
         LinearLayout carRow = UiTheme.NewRow(this);
         carRow.SetGravity(GravityFlags.CenterVertical);
-        carRow.SetPadding(0, Dp(2), 0, Dp(2));
+        carRow.SetPadding(0, Dp(1), 0, Dp(1));
         TextView carLabel = new TextView(this);
         carLabel.Text = L10n.Get("label.car_short");
         carLabel.TextSize = 14;
@@ -284,7 +284,7 @@ public sealed partial class MainActivity : Activity
         root.AddView(carRow);
 
         LinearLayout sectionRow1 = UiTheme.NewRow(this);
-        sectionRow1.SetPadding(0, Dp(2), 0, Dp(2));
+        sectionRow1.SetPadding(0, Dp(1), 0, Dp(1));
         fuelButton = CreateSectionButton(L10n.Get("tab.fuel"), ButtonIcons.Fuel, delegate { SelectSection(Fuel); });
         repairsButton = CreateSectionButton(L10n.Get("section.repairs_and_service"), ButtonIcons.Repairs, delegate { SelectSection(Repairs); });
         sectionRow1.AddView(fuelButton, UiTheme.WeightedButton(Dp(3)));
@@ -292,7 +292,7 @@ public sealed partial class MainActivity : Activity
         root.AddView(sectionRow1);
 
         LinearLayout sectionRow2 = UiTheme.NewRow(this);
-        sectionRow2.SetPadding(0, 0, 0, Dp(2));
+        sectionRow2.SetPadding(0, 0, 0, Dp(1));
         expensesButton = CreateSectionButton(L10n.Get("tab.expenses"), ButtonIcons.Categories, delegate { SelectSection(Expenses); });
         utilitiesButton = CreateSectionButton(L10n.Get("label.utilities_full"), ButtonIcons.Utilities, delegate { SelectSection(Utilities); });
         sectionRow2.AddView(expensesButton, UiTheme.WeightedButton(Dp(3)));
@@ -300,7 +300,7 @@ public sealed partial class MainActivity : Activity
         root.AddView(sectionRow2);
 
         LinearLayout sectionRow3 = UiTheme.NewRow(this);
-        sectionRow3.SetPadding(0, 0, 0, Dp(2));
+        sectionRow3.SetPadding(0, 0, 0, Dp(1));
         summaryButton = CreateSectionButton(L10n.Get("button.summary_and_to"), ButtonIcons.Summary, delegate { ShowSummary(); });
         Button quickFuelButton = CreateSectionButton(L10n.Get("button.quick_fuel"), ButtonIcons.Fuel,
             delegate { ShowQuickFuelEntry(); });
@@ -309,7 +309,7 @@ public sealed partial class MainActivity : Activity
         root.AddView(sectionRow3);
 
         LinearLayout recordActions = UiTheme.NewRow(this);
-        recordActions.SetPadding(0, Dp(2), 0, Dp(2));
+        recordActions.SetPadding(0, Dp(1), 0, Dp(1));
         addButton = CreateButton(L10n.Get("button.add"), ButtonIcons.Add, delegate { AddRecord(); });
         editButton = CreateButton(L10n.Get("button.edit"), ButtonIcons.Edit, delegate { EditSelectedRecord(); });
         deleteButton = CreateButton(L10n.Get("button.delete"), ButtonIcons.Delete, delegate { DeleteSelectedRecord(); });
@@ -336,36 +336,40 @@ public sealed partial class MainActivity : Activity
         status = new TextView(this);
         status.TextSize = 12;
         status.SetTextColor(UiTheme.MutedText);
-        status.SetPadding(0, Dp(6), 0, Dp(4));
+        status.SetPadding(0, Dp(3), 0, Dp(3));
         root.AddView(status, UiTheme.MatchWrap());
 
         recordList = new ListView(this);
         recordList.ChoiceMode = ChoiceMode.Single;
         recordList.ScrollbarFadingEnabled = false;
-        recordList.NestedScrollingEnabled = true;
+        recordList.SmoothScrollbarEnabled = true;
+        recordList.NestedScrollingEnabled = compactHeight;
+        recordList.Focusable = true;
+        recordList.FocusableInTouchMode = true;
+        recordList.Clickable = true;
         recordList.ItemClick += RecordSelected;
+        recordList.Touch += delegate(object sender, View.TouchEventArgs e)
+        {
+            if (e.Event != null)
+            {
+                var parent = recordList.Parent;
+                if (parent != null)
+                {
+                    if (e.Event.ActionMasked == MotionEventActions.Down ||
+                        e.Event.ActionMasked == MotionEventActions.Move)
+                        parent.RequestDisallowInterceptTouchEvent(true);
+                    else if (e.Event.ActionMasked == MotionEventActions.Up ||
+                             e.Event.ActionMasked == MotionEventActions.Cancel)
+                        parent.RequestDisallowInterceptTouchEvent(false);
+                }
+            }
+            e.Handled = false;
+        };
 
         if (compactHeight)
         {
             int heightPx = Resources.DisplayMetrics != null ? Resources.DisplayMetrics.HeightPixels : Dp(480);
             int listHeight = Math.Max(Dp(260), (int)(heightPx * 0.65f));
-            recordList.Touch += delegate(object sender, View.TouchEventArgs e)
-            {
-                if (e.Event != null)
-                {
-                    var parent = recordList.Parent;
-                    if (parent != null)
-                    {
-                        if (e.Event.ActionMasked == MotionEventActions.Down ||
-                            e.Event.ActionMasked == MotionEventActions.Move)
-                            parent.RequestDisallowInterceptTouchEvent(true);
-                        else if (e.Event.ActionMasked == MotionEventActions.Up ||
-                                 e.Event.ActionMasked == MotionEventActions.Cancel)
-                            parent.RequestDisallowInterceptTouchEvent(false);
-                    }
-                }
-                e.Handled = false;
-            };
             root.AddView(recordList, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MatchParent, listHeight));
 
@@ -384,7 +388,7 @@ public sealed partial class MainActivity : Activity
             root.AddView(recordList, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MatchParent, 0, 1f));
             root.SetOnApplyWindowInsetsListener(
-                new SystemBarsInsetsListener(Dp(12), Dp(8), Dp(12), Dp(4)));
+                new SystemBarsInsetsListener(Dp(12), Dp(4), Dp(12), Dp(4)));
             SetContentView(root);
         }
     }
@@ -395,6 +399,10 @@ public sealed partial class MainActivity : Activity
         private readonly int baseTop;
         private readonly int baseRight;
         private readonly int baseBottom;
+        private int lastLeft = -1;
+        private int lastTop = -1;
+        private int lastRight = -1;
+        private int lastBottom = -1;
 
         public SystemBarsInsetsListener(int left, int top, int right, int bottom)
         {
@@ -427,7 +435,20 @@ public sealed partial class MainActivity : Activity
                 bottom = insets.SystemWindowInsetBottom;
 #pragma warning restore CA1422
             }
-            v.SetPadding(baseLeft + left, baseTop + top, baseRight + right, baseBottom + bottom);
+            int targetLeft = baseLeft + left;
+            int targetTop = baseTop + top;
+            int targetRight = baseRight + right;
+            int targetBottom = baseBottom + bottom;
+            if (targetLeft != lastLeft || targetTop != lastTop ||
+                targetRight != lastRight || targetBottom != lastBottom)
+            {
+                lastLeft = targetLeft;
+                lastTop = targetTop;
+                lastRight = targetRight;
+                lastBottom = targetBottom;
+                v.SetPadding(targetLeft, targetTop, targetRight, targetBottom);
+                v.RequestLayout();
+            }
             return insets;
         }
     }
@@ -565,7 +586,10 @@ public sealed partial class MainActivity : Activity
         ArrayAdapter<string> adapter = carSpinner.Adapter as ArrayAdapter<string>;
         if (adapter == null || e.Position >= adapter.Count)
             return;
-        SetCurrentCar(adapter.GetItem(e.Position));
+        string selectedCar = adapter.GetItem(e.Position);
+        if (String.Equals(selectedCar, currentCar, StringComparison.Ordinal))
+            return;
+        SetCurrentCar(selectedCar);
         RefreshRecords();
     }
 
@@ -765,7 +789,7 @@ public sealed partial class MainActivity : Activity
         int selected = cars.IndexOf(currentCar);
         if (selected >= 0)
             carSpinner.SetSelection(selected);
-        updatingCarSpinner = false;
+        carSpinner.Post(() => updatingCarSpinner = false);
     }
 
     private ArrayAdapter<string> CreateAdapter(List<string> rows)

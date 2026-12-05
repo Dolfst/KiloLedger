@@ -50,8 +50,9 @@ internal static class UiTheme
         button.Text = text;
         button.TextSize = 11;
         button.SetAllCaps(false);
-        button.SetMinHeight(Dp(context, 40));
-        button.SetPadding(Dp(context, 6), 0, Dp(context, 6), 0);
+        button.SetMinHeight(Dp(context, 34));
+        button.SetMinimumHeight(Dp(context, 34));
+        button.SetPadding(Dp(context, 6), Dp(2), Dp(6), Dp(2));
         if (!String.IsNullOrEmpty(iconKind))
         {
             button.Tag = iconKind;
@@ -66,9 +67,10 @@ internal static class UiTheme
     {
         Button button = new Button(context);
         button.Text = text;
-        button.TextSize = 12;
-        button.SetMinHeight(Dp(context, 48));
-        button.SetPadding(Dp(context, 4), Dp(context, 4), Dp(context, 4), Dp(context, 4));
+        button.TextSize = 11;
+        button.SetMinHeight(Dp(context, 42));
+        button.SetMinimumHeight(Dp(context, 42));
+        button.SetPadding(Dp(context, 4), Dp(3), Dp(4), Dp(3));
         button.SetAllCaps(false);
         if (!String.IsNullOrEmpty(iconKind))
         {
@@ -89,7 +91,7 @@ internal static class UiTheme
             button.SetCompoundDrawablesWithIntrinsicBounds(null, icon, null, null);
         else
             button.SetCompoundDrawablesWithIntrinsicBounds(icon, null, null, null);
-        button.CompoundDrawablePadding = Dp(context, 4);
+        button.CompoundDrawablePadding = Dp(context, iconOnTop ? 2 : 4);
     }
 
     internal static AndroidColor IconColor(bool selected)
