@@ -41,9 +41,10 @@ internal static class GoogleSyncService
         if (String.IsNullOrWhiteSpace(scriptUrl) || String.IsNullOrWhiteSpace(token))
             throw new InvalidOperationException(L10n.Get("error.specify_url_and_token_first"));
 
-        using HttpClient client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+        using HttpClientHandler handler = new HttpClientHandler { AllowAutoRedirect = false };
+        using HttpClient client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(2) };
         string pullUrl = AppendQuery(scriptUrl.Trim(), "action=pull&token=" + Uri.EscapeDataString(token));
-        string pullJson = await client.GetStringAsync(pullUrl).ConfigureAwait(false);
+        string pullJson = await GetTextAsync(client, pullUrl).ConfigureAwait(false);
         if (pullJson.IndexOf("\"ok\":false", StringComparison.OrdinalIgnoreCase) >= 0)
             throw new InvalidDataException(ExtractError(pullJson));
 
@@ -78,11 +79,8 @@ internal static class GoogleSyncService
             ExpenseDataCodec.ValidateDirectory(dataDirectory);
 
             string pushBody = BuildPushJson(token, dataDirectory);
-            using StringContent content = new StringContent(pushBody, Encoding.UTF8, "application/json");
-            using HttpResponseMessage response = await client.PostAsync(scriptUrl.Trim(), content).ConfigureAwait(false);
-            string pushJson = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode ||
-                pushJson.IndexOf("\"ok\":true", StringComparison.OrdinalIgnoreCase) < 0)
+            string pushJson = await PostJsonAsync(client, scriptUrl.Trim(), pushBody).ConfigureAwait(false);
+            if (pushJson.IndexOf("\"ok\":true", StringComparison.OrdinalIgnoreCase) < 0)
             {
                 string reason = (L10n.Get("error.google_write_failed") + " ") + ExtractError(pushJson);
                 if (ExpenseSyncService.LastJournal != null)
@@ -413,6 +411,7 @@ internal static class GoogleSyncService
 
     private static string Quote(string value)
     {
+        if (value == null) value = "";
         StringBuilder sb = new StringBuilder();
         sb.Append('"');
         for (int i = 0; i < value.Length; i++)
@@ -421,10 +420,114 @@ internal static class GoogleSyncService
             if (c == '"' || c == '\\') sb.Append('\\').Append(c);
             else if (c == '\n') sb.Append("\\n");
             else if (c == '\r') sb.Append("\\r");
+            else if (c == '\t') sb.Append("\\t");
+            else if (c < ' ') sb.Append("\\u").Append(((int)c).ToString("x4"));
             else sb.Append(c);
         }
         sb.Append('"');
         return sb.ToString();
+    }
+
+    private static async Task<string> GetTextAsync(HttpClient client, string url)
+    {
+        string currentUrl = url;
+        for (int redirectCount = 0; redirectCount < 6; redirectCount++)
+        {
+            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, currentUrl))
+            using (HttpResponseMessage response = await client.SendAsync(request).ConfigureAwait(false))
+            {
+                int statusCode = (int)response.StatusCode;
+                if (statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308)
+                {
+                    Uri location = response.Headers.Location;
+                    if (location != null)
+                    {
+                        currentUrl = location.IsAbsoluteUri ? location.ToString() : new Uri(new Uri(currentUrl), location).ToString();
+                        continue;
+                    }
+                }
+
+                string text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                    throw new InvalidDataException("HTTP " + statusCode + ": " + ExtractError(text));
+                return text;
+            }
+        }
+        throw new InvalidDataException("Too many redirects");
+    }
+
+    private static async Task<string> PostJsonAsync(HttpClient client, string url, string json)
+    {
+        string currentUrl = url;
+        HttpMethod method = HttpMethod.Post;
+        for (int redirectCount = 0; redirectCount < 6; redirectCount++)
+        {
+            using (HttpRequestMessage request = new HttpRequestMessage(method, currentUrl))
+            {
+                if (method == HttpMethod.Post)
+                    request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                using (HttpResponseMessage response = await client.SendAsync(request).ConfigureAwait(false))
+                {
+                    int statusCode = (int)response.StatusCode;
+                    if (statusCode == 301 || statusCode == 302 || statusCode == 303)
+                    {
+                        Uri location = response.Headers.Location;
+                        if (location != null)
+                        {
+                            currentUrl = location.IsAbsoluteUri ? location.ToString() : new Uri(new Uri(currentUrl), location).ToString();
+                            method = HttpMethod.Get;
+                            continue;
+                        }
+                    }
+                    if (statusCode == 307 || statusCode == 308)
+                    {
+                        Uri location = response.Headers.Location;
+                        if (location != null)
+                        {
+                            currentUrl = location.IsAbsoluteUri ? location.ToString() : new Uri(new Uri(currentUrl), location).ToString();
+                            continue;
+                        }
+                    }
+
+                    string text = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        throw new InvalidDataException((L10n.Get("error.google_write_failed") + " ") + ExtractError(text));
+                    }
+                    if (LooksLikeHtmlError(text))
+                    {
+                        throw new InvalidDataException(
+                            (L10n.Get("error.google_html_instead_of_json") + " ") +
+                            (L10n.Get("error.google_validation_hint") + " ") +
+                            ExtractHtmlHint(text));
+                    }
+                    return text;
+                }
+            }
+        }
+        throw new InvalidDataException(L10n.Get("error.google_write_failed") + " Too many redirects");
+    }
+
+    private static bool LooksLikeHtmlError(string text)
+    {
+        if (String.IsNullOrEmpty(text)) return false;
+        string t = text.TrimStart();
+        return t.StartsWith("<", StringComparison.Ordinal) ||
+            t.IndexOf("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            t.IndexOf("<html", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private static string ExtractHtmlHint(string html)
+    {
+        if (String.IsNullOrEmpty(html)) return "";
+        int idx = html.IndexOf("проверк", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) idx = html.IndexOf("validation", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) idx = html.IndexOf("Exception", StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) return "";
+        int start = Math.Max(0, idx - 40);
+        int len = Math.Min(180, html.Length - start);
+        string snippet = html.Substring(start, len).Replace('\n', ' ').Replace('\r', ' ');
+        return (" " + L10n.Get("timeline.excerpt_colon") + " ") + snippet;
     }
 
     private static void TryDelete(string path)
