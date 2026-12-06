@@ -73,6 +73,13 @@ namespace KiloLedger.Desktop.Data
             Save();
         }
 
+        public void BindDirectory(string directory)
+        {
+            if (String.IsNullOrWhiteSpace(directory))
+                throw new ArgumentException(L10n.Get("error.no_folder_selected"), "directory");
+            DirectoryPath = directory;
+        }
+
         public void LoadDirectory(string directory)
         {
             ImportWarnings = new List<string>();

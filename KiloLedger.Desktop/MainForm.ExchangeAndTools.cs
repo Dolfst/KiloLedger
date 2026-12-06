@@ -617,7 +617,7 @@ namespace KiloLedger.Desktop
                         if (!options.Plan.AddFromGoogle && remote.Cars.Count > 0)
                             throw new InvalidOperationException(L10n.Get("error.need_one_car"));
                         Directory.CreateDirectory(defaultFolder);
-                        repository.DirectoryPath = defaultFolder;
+                        repository.BindDirectory(defaultFolder);
                         pathBox.Text = defaultFolder;
                         if (repository.Settings.Count == 0)
                             repository.Settings = ToSettings.ToRows(new ToIntervals());
