@@ -555,14 +555,56 @@ namespace KiloLedger.Desktop
         {
             try
             {
-                EnsurePathForImport();
-                PullAll();
+                string defaultFolder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                    "KiloLedger");
+                bool hasLocalDatabase = !String.IsNullOrEmpty(repository.DirectoryPath);
+                if (!hasLocalDatabase && File.Exists(Path.Combine(defaultFolder, "cars.dat")))
+                {
+                    repository.LoadDirectory(defaultFolder);
+                    pathBox.Text = defaultFolder;
+                    hasLocalDatabase = true;
+                }
+                if (hasLocalDatabase)
+                    PullAll();
+
                 GoogleSyncSettings settings = GoogleSyncSettings.Load();
+                if (settings == null || String.IsNullOrWhiteSpace(settings.ScriptUrl) ||
+                    String.IsNullOrWhiteSpace(settings.Token))
+                {
+                    if (MessageBox.Show(this,
+                        L10n.Get("error.specify_url_and_token_first"),
+                        L10n.Get("button.google_sync"),
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information) == DialogResult.Yes)
+                    {
+                        OpenGoogleSyncWizard(sender, e);
+                    }
+                    return;
+                }
+
                 Cursor = Cursors.WaitCursor;
                 KiloLedgerRepository remote = GoogleSyncClient.PullRemote(settings);
                 Cursor = Cursors.Default;
 
-                string safetyPath = repository.AllocateSafetyBackupPath();
+                if (!hasLocalDatabase && GoogleSyncClient.IsRemoteEmpty(remote))
+                {
+                    if (MessageBox.Show(this,
+                        L10n.Get("msg.google_sheet_empty_add_car"),
+                        L10n.Get("button.google_sync"),
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information) == DialogResult.Yes)
+                    {
+                        CreateFolder(sender, e);
+                    }
+                    else
+                    {
+                        SetStatus(L10n.Get("msg.google_sync_cancelled"));
+                    }
+                    return;
+                }
+
+                string safetyPath = hasLocalDatabase ? repository.AllocateSafetyBackupPath() : "";
                 using (SyncOptionsForm options = new SyncOptionsForm(repository, remote, safetyPath))
                 {
                     if (options.ShowDialog(this) != DialogResult.OK)
@@ -570,17 +612,30 @@ namespace KiloLedger.Desktop
                         SetStatus(L10n.Get("sync.cancelled"));
                         return;
                     }
+                    if (!hasLocalDatabase)
+                    {
+                        if (!options.Plan.AddFromGoogle && remote.Cars.Count > 0)
+                            throw new InvalidOperationException(L10n.Get("error.need_one_car"));
+                        Directory.CreateDirectory(defaultFolder);
+                        repository.DirectoryPath = defaultFolder;
+                        pathBox.Text = defaultFolder;
+                        if (repository.Settings.Count == 0)
+                            repository.Settings = ToSettings.ToRows(new ToIntervals());
+                    }
                     Cursor = Cursors.WaitCursor;
-                    repository.CreateSafetyBackup(safetyPath);
+                    string actualSafetyPath = hasLocalDatabase ? repository.CreateSafetyBackup(safetyPath) : null;
                     string message = GoogleSyncClient.ApplyAndPush(
                         repository, remote, settings, options.Plan);
+                    EnsureDesktopDefaultCategories();
                     BindAll();
                     repository.Save();
                     dirty = false;
                     UpdateSaveDirtyVisual();
                     SyncJournal journal = SyncMerge.LastJournal;
                     string fullReport = (journal != null ? journal.FormatSummary() : message) +
-                        ("\r\n\r\n" + L10n.Get("backup.copy_colon") + " ") + safetyPath;
+                        (!String.IsNullOrEmpty(actualSafetyPath)
+                            ? ("\r\n\r\n" + L10n.Get("backup.copy_colon") + " ") + actualSafetyPath
+                            : "");
                     string firstLine = (message ?? "").Replace("\r\n", "\n").Split('\n')[0];
                     SetStatusWithReport(firstLine, L10n.Get("button.google_sync"), fullReport);
                     if (journal != null)
@@ -596,6 +651,16 @@ namespace KiloLedger.Desktop
             {
                 Cursor = Cursors.Default;
             }
+        }
+
+        private void EnsureDesktopDefaultCategories()
+        {
+            if (repository.Categories.Count == 0)
+                for (int i = 0; i < KiloLedgerCodec.DefaultRepairCategories.Length; i++)
+                    repository.Categories.Add(new string[] { KiloLedgerCodec.DefaultRepairCategories[i] });
+            if (repository.ExpenseCategories.Count == 0)
+                for (int i = 0; i < KiloLedgerCodec.DefaultExpenseCategories.Length; i++)
+                    repository.ExpenseCategories.Add(new string[] { KiloLedgerCodec.DefaultExpenseCategories[i] });
         }
 
         private void SyncGridToRepositoryIfLoaded()

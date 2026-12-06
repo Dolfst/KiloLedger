@@ -282,9 +282,41 @@ namespace KiloLedger.Desktop.Exchange
                 expenses,
                 JsonUtil.GetTable(data, "expenseCategories"),
                 null);
-            if (repo.Cars.Count == 0)
+            if (repo.Cars.Count == 0 && (repo.Fuel.Count > 0 || repo.Repairs.Count > 0 || repo.Expenses.Count > 0))
                 throw new InvalidDataException(L10n.Get("error.google_empty_cars"));
+            if (repo.Cars.Count == 0 && repo.Utilities.Count > 0)
+                repo.Cars.Add(new string[] { L10n.Get("label.default_car_name") });
             return repo;
+        }
+
+        internal static bool IsDefaultCarPlaceholder(string name)
+        {
+            string trimmed = (name ?? "").Trim();
+            if (trimmed.Length == 0)
+                return true;
+            return String.Equals(trimmed, "Мой автомобиль", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(trimmed, L10n.Get("label.default_car_name"), StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool IsRemoteEmpty(KiloLedgerRepository remote)
+        {
+            if (remote == null)
+                return true;
+            bool noRecords =
+                remote.Fuel.Count == 0 &&
+                remote.Repairs.Count == 0 &&
+                remote.Utilities.Count == 0 &&
+                remote.Expenses.Count == 0;
+            if (!noRecords)
+                return false;
+            if (remote.Cars.Count == 0)
+                return true;
+            if (remote.Cars.Count == 1 && remote.Cars[0] != null)
+            {
+                string name = remote.Cars[0].Length > 0 ? remote.Cars[0][0] : "";
+                return IsDefaultCarPlaceholder(name);
+            }
+            return false;
         }
 
         private static string BuildPushJson(string token, KiloLedgerRepository repo)

@@ -183,9 +183,17 @@ public sealed partial class MainActivity
             ShowMessage(L10n.Get("error.stop_wifi_sync_first"));
             return;
         }
-        if (!IsCompleteData(DataDirectory))
+        string scriptUrl;
+        string token;
+        GoogleSyncService.LoadSettings(this, out scriptUrl, out token);
+        if (String.IsNullOrWhiteSpace(scriptUrl) || String.IsNullOrWhiteSpace(token))
         {
-            ShowMessage(L10n.Get("error.create_or_import_first"));
+            new AlertDialog.Builder(this)
+                .SetTitle(L10n.Get("button.google_sync"))
+                .SetMessage(L10n.Get("error.specify_url_and_token_first"))
+                .SetPositiveButton(L10n.Get("button.google_settings"), delegate { ConfigureGoogleSync(); })
+                .SetNegativeButton(L10n.Get("button.cancel"), delegate { })
+                .Show();
             return;
         }
         status.Text = L10n.Get("status.google_syncing");
@@ -208,20 +216,36 @@ public sealed partial class MainActivity
                     ShowMessage(message);
                 });
             }
+            catch (GoogleSyncService.EmptyRemoteGoogleException)
+            {
+                RunOnUiThread(delegate
+                {
+                    if (IsFinishing) return;
+                    RefreshRecords();
+                    new AlertDialog.Builder(this)
+                        .SetTitle(L10n.Get("button.google_sync"))
+                        .SetMessage(L10n.Get("msg.google_sheet_empty_add_car"))
+                        .SetPositiveButton(L10n.Get("button.add_car"), delegate { StartFromScratch(); })
+                        .SetNegativeButton(L10n.Get("button.close"), delegate { })
+                        .Show();
+                });
+            }
             catch (OperationCanceledException)
             {
                 RunOnUiThread(delegate
                 {
-                    if (!IsFinishing)
-                        ShowMessage(L10n.Get("msg.google_sync_cancelled"));
+                    if (IsFinishing) return;
+                    RefreshRecords();
+                    ShowMessage(L10n.Get("msg.google_sync_cancelled"));
                 });
             }
             catch (Exception ex)
             {
                 RunOnUiThread(delegate
                 {
-                    if (!IsFinishing)
-                        ShowMessage("Google sync: " + ex.Message);
+                    if (IsFinishing) return;
+                    RefreshRecords();
+                    ShowMessage("Google sync: " + ex.Message);
                 });
             }
         });

@@ -361,23 +361,23 @@ internal static class ExpenseSyncService
 
         List<SyncTableDiff> diffs = new List<SyncTableDiff>();
         diffs.Add(AnalyzeTable(L10n.Get("tab.vehicles"),
-            ExpenseDataCodec.ReadRows(Path.Combine(localDirectory, "cars.dat")),
-            ExpenseDataCodec.ReadRows(Path.Combine(remoteDirectory, "cars.dat")),
+            ExpenseDataStore.LoadOptional(localDirectory, "cars.dat"),
+            ExpenseDataStore.LoadOptional(remoteDirectory, "cars.dat"),
             new int[] { 0 }, new bool[] { true },
             RecordIds.IdsForType(tombs, RecordIds.TypeCar)));
         diffs.Add(AnalyzeTable(L10n.Get("tab.fuel"),
-            ExpenseDataCodec.ReadRows(Path.Combine(localDirectory, "fuel.dat")),
-            ExpenseDataCodec.ReadRows(Path.Combine(remoteDirectory, "fuel.dat")),
+            ExpenseDataStore.LoadOptional(localDirectory, "fuel.dat"),
+            ExpenseDataStore.LoadOptional(remoteDirectory, "fuel.dat"),
             new int[] { 0, 1, 2 }, new bool[] { false, true, false },
             RecordIds.IdsForType(tombs, RecordIds.TypeFuel)));
         diffs.Add(AnalyzeTable(L10n.Get("tab.repairs"),
-            ExpenseDataCodec.ReadRows(Path.Combine(localDirectory, "repairs.dat")),
-            ExpenseDataCodec.ReadRows(Path.Combine(remoteDirectory, "repairs.dat")),
+            ExpenseDataStore.LoadOptional(localDirectory, "repairs.dat"),
+            ExpenseDataStore.LoadOptional(remoteDirectory, "repairs.dat"),
             new int[] { 0, 1, 2, 3, 4 }, new bool[] { false, true, false, true, false },
             RecordIds.IdsForType(tombs, RecordIds.TypeRepair)));
         diffs.Add(AnalyzeTable(L10n.Get("tab.utilities"),
-            ExpenseDataCodec.ReadRows(Path.Combine(localDirectory, "utilities.dat")),
-            ExpenseDataCodec.ReadRows(Path.Combine(remoteDirectory, "utilities.dat")),
+            ExpenseDataStore.LoadOptional(localDirectory, "utilities.dat"),
+            ExpenseDataStore.LoadOptional(remoteDirectory, "utilities.dat"),
             new int[] { 0 }, new bool[] { false },
             RecordIds.IdsForType(tombs, RecordIds.TypeUtility)));
         string localCat = Path.Combine(localDirectory, ExpenseDataCodec.RepairCategoriesFile);
@@ -514,53 +514,48 @@ internal static class ExpenseSyncService
             RecordIds.ReadTombstones(dataDirectory),
             RecordIds.ReadTombstones(incomingDirectory));
 
-        if (!hasCompleteLocalData)
-        {
-            ExpenseDataStore.CopyDataFiles(incomingDirectory, mergedDirectory);
-            ApplyTombstonesToCopied(mergedDirectory, mergedTombs, journal);
-        }
-        else
+        if (hasCompleteLocalData)
         {
             ExpenseDataCodec.ValidateDirectory(dataDirectory);
             ExpenseDataStore.EnsureRepairCategories(dataDirectory);
             ExpenseDataStore.EnsureCompanionFiles(dataDirectory);
-            MergeRows("cars.dat", dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0 }, new bool[] { true }, plan, resolveConflict, mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.RepairCategoriesFile, dataDirectory, incomingDirectory,
-                mergedDirectory, new int[] { 0 }, new bool[] { true }, plan, resolveConflict,
-                mergedTombs, journal, true);
-            MergeRows("fuel.dat", dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1, 2 }, new bool[] { false, true, false }, plan, resolveConflict,
-                mergedTombs, journal, true);
-            MergeRows("repairs.dat", dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1, 2, 3, 4 },
-                new bool[] { false, true, false, true, false }, plan, resolveConflict,
-                mergedTombs, journal, true);
-            MergeRows("utilities.dat", dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0 }, new bool[] { false }, plan, resolveConflict, mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.ExpensesFile, dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1, 2, 3 }, new bool[] { false, true, true, false }, plan,
-                resolveConflict, mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.ExpenseCategoriesFile, dataDirectory, incomingDirectory,
-                mergedDirectory, new int[] { 0 }, new bool[] { true }, plan, resolveConflict,
-                mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.CarsMetaFile, dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0 }, new bool[] { true }, plan, resolveConflict, mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.TemplatesFile, dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1 }, new bool[] { true, true }, plan, resolveConflict, mergedTombs,
-                journal, true);
-            MergeRows(ExpenseDataCodec.RemindersFile, dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1, 2, 3 }, new bool[] { false, true, true, true }, plan,
-                resolveConflict, mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.NotesFile, dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1, 2 }, new bool[] { false, true, false }, plan,
-                resolveConflict, mergedTombs, journal, true);
-            MergeRows(ExpenseDataCodec.TripsFile, dataDirectory, incomingDirectory, mergedDirectory,
-                new int[] { 0, 1, 2, 3 }, new bool[] { false, true, false, false }, plan,
-                resolveConflict, mergedTombs, journal, true);
-            ToSettings.MergeFiles(dataDirectory, incomingDirectory, mergedDirectory,
-                plan.ConflictPolicy == SyncConflictPolicy.PreferIncoming);
         }
+        MergeRows("cars.dat", dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0 }, new bool[] { true }, plan, resolveConflict, mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.RepairCategoriesFile, dataDirectory, incomingDirectory,
+            mergedDirectory, new int[] { 0 }, new bool[] { true }, plan, resolveConflict,
+            mergedTombs, journal, true);
+        MergeRows("fuel.dat", dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1, 2 }, new bool[] { false, true, false }, plan, resolveConflict,
+            mergedTombs, journal, true);
+        MergeRows("repairs.dat", dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1, 2, 3, 4 },
+            new bool[] { false, true, false, true, false }, plan, resolveConflict,
+            mergedTombs, journal, true);
+        MergeRows("utilities.dat", dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0 }, new bool[] { false }, plan, resolveConflict, mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.ExpensesFile, dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1, 2, 3 }, new bool[] { false, true, true, false }, plan,
+            resolveConflict, mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.ExpenseCategoriesFile, dataDirectory, incomingDirectory,
+            mergedDirectory, new int[] { 0 }, new bool[] { true }, plan, resolveConflict,
+            mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.CarsMetaFile, dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0 }, new bool[] { true }, plan, resolveConflict, mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.TemplatesFile, dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1 }, new bool[] { true, true }, plan, resolveConflict, mergedTombs,
+            journal, true);
+        MergeRows(ExpenseDataCodec.RemindersFile, dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1, 2, 3 }, new bool[] { false, true, true, true }, plan,
+            resolveConflict, mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.NotesFile, dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1, 2 }, new bool[] { false, true, false }, plan,
+            resolveConflict, mergedTombs, journal, true);
+        MergeRows(ExpenseDataCodec.TripsFile, dataDirectory, incomingDirectory, mergedDirectory,
+            new int[] { 0, 1, 2, 3 }, new bool[] { false, true, false, false }, plan,
+            resolveConflict, mergedTombs, journal, true);
+        ToSettings.MergeFiles(dataDirectory, incomingDirectory, mergedDirectory,
+            plan.ConflictPolicy == SyncConflictPolicy.PreferIncoming);
 
         RecordIds.WriteTombstones(mergedDirectory, mergedTombs);
         ExpenseDataStore.EnsureRepairCategories(mergedDirectory);

@@ -29,6 +29,14 @@ internal static class GoogleSyncService
         token = prefs.GetString("token", "") ?? "";
     }
 
+    internal sealed class EmptyRemoteGoogleException : Exception
+    {
+        public EmptyRemoteGoogleException()
+            : base(L10n.Get("msg.google_sheet_empty_add_car"))
+        {
+        }
+    }
+
     internal static async Task<string> SyncAsync(
         Context context,
         string dataDirectory,
@@ -41,6 +49,7 @@ internal static class GoogleSyncService
         if (String.IsNullOrWhiteSpace(scriptUrl) || String.IsNullOrWhiteSpace(token))
             throw new InvalidOperationException(L10n.Get("error.specify_url_and_token_first"));
 
+        bool hasLocalData = ExpenseDataStore.HasCompleteCoreFiles(dataDirectory);
         using HttpClientHandler handler = new HttpClientHandler { AllowAutoRedirect = false };
         using HttpClient client = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(2) };
         string pullUrl = AppendQuery(scriptUrl.Trim(), "action=pull&token=" + Uri.EscapeDataString(token));
@@ -48,19 +57,30 @@ internal static class GoogleSyncService
         if (pullJson.IndexOf("\"ok\":false", StringComparison.OrdinalIgnoreCase) >= 0)
             throw new InvalidDataException(ExtractError(pullJson));
 
+        List<string[]> remoteCars = ExtractTable(pullJson, "cars");
+        List<string[]> remoteFuel = ExtractTable(pullJson, "fuel");
+        List<string[]> remoteRepairs = ExtractTable(pullJson, "repairs");
+        List<string[]> remoteUtilities = ExtractTable(pullJson, "utilities");
+        List<string[]> remoteExpenses = ExtractTable(pullJson, "expenses");
+        if (!hasLocalData && IsRemoteEmpty(remoteCars, remoteFuel, remoteRepairs, remoteUtilities, remoteExpenses))
+            throw new EmptyRemoteGoogleException();
+
         string staging = Path.Combine(Path.GetTempPath(), "kiloledger-google-" + Guid.NewGuid().ToString("N"));
         string incoming = Path.Combine(staging, "incoming");
         Directory.CreateDirectory(incoming);
         try
         {
             List<string> dateWarnings = new List<string>();
-            WriteSnapshotFromJson(pullJson, incoming, dateWarnings);
+            WriteSnapshotFromJson(pullJson, incoming, remoteCars, remoteFuel, remoteRepairs,
+                remoteUtilities, remoteExpenses, dateWarnings);
             ExpenseDataCodec.ValidateDirectory(incoming);
 
             SyncPlan defaultPlan = new SyncPlan();
             SyncJournal preview = ExpenseSyncService.BuildPreview(
                 dataDirectory, incoming, defaultPlan);
-            string safetyPath = ExpenseDataStore.AllocateSafetyBackupPath(dataDirectory);
+            string safetyPath = hasLocalData
+                ? ExpenseDataStore.AllocateSafetyBackupPath(dataDirectory)
+                : "";
             preview.SafetyPath = safetyPath;
             string previewText = ExpenseSyncService.BuildPreviewText(
                 dataDirectory, incoming, "Android", "Google", preview);
@@ -101,19 +121,56 @@ internal static class GoogleSyncService
         }
     }
 
-    private static void WriteSnapshotFromJson(string json, string directory, List<string> dateWarnings)
+    internal static bool IsDefaultCarPlaceholder(string name)
+    {
+        string trimmed = (name ?? "").Trim();
+        if (trimmed.Length == 0)
+            return true;
+        return String.Equals(trimmed, "Мой автомобиль", StringComparison.OrdinalIgnoreCase) ||
+            String.Equals(trimmed, L10n.Get("label.default_car_name"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsRemoteEmpty(
+        List<string[]> cars,
+        List<string[]> fuel,
+        List<string[]> repairs,
+        List<string[]> utilities,
+        List<string[]> expenses)
+    {
+        bool noRecords =
+            (fuel == null || fuel.Count == 0) &&
+            (repairs == null || repairs.Count == 0) &&
+            (utilities == null || utilities.Count == 0) &&
+            (expenses == null || expenses.Count == 0);
+        if (!noRecords)
+            return false;
+        if (cars == null || cars.Count == 0)
+            return true;
+        if (cars.Count == 1 && cars[0] != null)
+        {
+            string name = cars[0].Length > 0 ? cars[0][0] : "";
+            return IsDefaultCarPlaceholder(name);
+        }
+        return false;
+    }
+
+    private static void WriteSnapshotFromJson(
+        string json,
+        string directory,
+        List<string[]> cars,
+        List<string[]> fuel,
+        List<string[]> repairs,
+        List<string[]> utilities,
+        List<string[]> expenses,
+        List<string> dateWarnings)
     {
         string data = ExtractObject(json, "data") ?? json;
-        List<string[]> fuel = ExtractTable(json, "fuel");
-        List<string[]> repairs = ExtractTable(json, "repairs");
-        List<string[]> utilities = ExtractTable(json, "utilities");
-        List<string[]> expenses = ExtractTable(json, "expenses");
         RecoverDateNumbers(fuel, new int[] { 2, 3, 4, 5 }, dateWarnings);
         RecoverDateNumbers(repairs, new int[] { 2, 6, 7 }, dateWarnings);
         RecoverDateNumbers(utilities, new int[] { 1, 2, 3, 4, 5, 6, 7 }, dateWarnings);
         RecoverDateNumbers(expenses, new int[] { 4 }, dateWarnings);
         AddScriptWarnings(data, dateWarnings);
-        WriteTable(directory, "cars.dat", ExtractTable(json, "cars"), 1);
+        WriteTable(directory, "cars.dat", cars, 1);
         WriteFuelTable(directory, fuel);
         WriteTable(directory, "repairs.dat", repairs, 9);
         WriteTable(directory, "utilities.dat", utilities, 8);
