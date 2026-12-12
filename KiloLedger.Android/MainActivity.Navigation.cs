@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using KiloLedger.Localization;
-using Android;
 using Android.App;
+using Android.Content;
 using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
