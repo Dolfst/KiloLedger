@@ -45,6 +45,10 @@ internal static class BackupTransferService
                 {
                     ReceiptStore.ExtractFromZipEntry(entry, destination);
                 }
+                else if (TripGpsTrackStore.IsSafeTrackFileName(name))
+                {
+                    TripGpsTrackStore.ExtractFromZipEntry(entry, destination);
+                }
             }
         }
     }

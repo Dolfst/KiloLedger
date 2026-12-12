@@ -742,6 +742,14 @@ internal static class ExpenseDataStore
                 Directory.Delete(receiptsDest, true);
             ReceiptStore.CopyFolder(source, destination);
         }
+        string tracksSource = TripGpsTrackStore.GetFolder(source);
+        if (Directory.Exists(tracksSource))
+        {
+            string tracksDest = TripGpsTrackStore.GetFolder(destination);
+            if (Directory.Exists(tracksDest))
+                Directory.Delete(tracksDest, true);
+            TripGpsTrackStore.CopyFolder(source, destination);
+        }
     }
 
     private static void CopyOptionalFile(string source, string destination, string fileName, bool createEmpty)

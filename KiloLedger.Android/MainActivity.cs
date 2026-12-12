@@ -25,6 +25,10 @@ using Uri = global::Android.Net.Uri;
 [assembly: Android.App.UsesPermission(Android.Manifest.Permission.Internet)]
 [assembly: Android.App.UsesPermission("android.permission.POST_NOTIFICATIONS")]
 [assembly: Android.App.UsesPermission(Android.Manifest.Permission.Camera)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.AccessFineLocation)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.AccessCoarseLocation)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.ForegroundService)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.ForegroundServiceLocation)]
 
 namespace KiloLedger.Android;
 
@@ -136,6 +140,7 @@ public sealed partial class MainActivity : Activity
             RefreshServiceNotifications();
             RefreshBudgetNotification();
             RefreshDateReminderNotifications();
+            EnsureGpsSessionOnResume();
             MaybeShowBackupReminder();
         }
         catch
@@ -224,6 +229,12 @@ public sealed partial class MainActivity : Activity
             else if (requestCode == PhotoCameraRequest)
             {
                 SaveReceiptFromCamera(data);
+            }
+            else if (requestCode == TripGpxImportRequest)
+            {
+                if (data == null || data.Data == null)
+                    return;
+                ImportGpxFromUri(data.Data);
             }
         }
         catch (Exception ex)
@@ -524,7 +535,7 @@ public sealed partial class MainActivity : Activity
         labels.Add(L10n.Get("button.quick_fuel"));
         actions.Add(delegate { ShowQuickFuelEntry(); });
         labels.Add(L10n.Get("button.trip"));
-        actions.Add(delegate { ShowTripEntry(); });
+        actions.Add(delegate { ShowTripMenu(); });
         labels.Add(L10n.Get("button.trip_report"));
         actions.Add(delegate { ShowTripReport(); });
         labels.Add(L10n.Get("title.backup_reminder"));
@@ -2520,6 +2531,7 @@ public sealed partial class MainActivity : Activity
                     input.CopyTo(entryStream);
             }
             ReceiptStore.AddFolderToZip(archive, DataDirectory);
+            TripGpsTrackStore.AddFolderToZip(archive, DataDirectory);
             ZipArchiveEntry snapshotEntry = archive.CreateEntry("snapshot.json", CompressionLevel.Optimal);
             using (StreamWriter writer = new StreamWriter(snapshotEntry.Open(), new UTF8Encoding(false)))
                 writer.Write(BuildSnapshotJson());
