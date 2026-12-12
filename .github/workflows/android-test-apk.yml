@@ -1,0 +1,139 @@
+name: Android test APK
+
+on:
+  pull_request:
+    paths:
+      - "KiloLedger.Android/**"
+      - ".github/workflows/android-test-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Read version
+        id: ver
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          set +o pipefail
+          sdk_path="$(command -v sdkmanager || true)"
+          if [ -z "$sdk_path" ]; then
+            sdk_path="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ ! -x "$sdk_path" ]; then
+            sdk_path="$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager"
+          fi
+          if [ ! -x "$sdk_path" ]; then
+            echo "sdkmanager not found" >&2
+            exit 1
+          fi
+          yes | "$sdk_path" --licenses >/dev/null || true
+          set -o pipefail
+
+      - name: Install Android workload
+        run: dotnet workload install android
+
+      - name: Set Android version code
+        id: android-version
+        run: echo "version_code=$((GITHUB_RUN_NUMBER + 4))" >> "$GITHUB_OUTPUT"
+
+      - name: Install Android build dependencies
+        run: >-
+          dotnet build KiloLedger.Android/KiloLedger.Android.csproj
+          -t:InstallAndroidDependencies
+          -f net10.0-android
+          -p:AndroidSdkDirectory="$ANDROID_HOME"
+          -p:JavaSdkDirectory="$JAVA_HOME"
+          -p:AcceptAndroidSDKLicenses=True
+
+      - name: Ensure Android upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="${RUNNER_TEMP}/kiloledger-upload.keystore"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+            echo "KILOLEDGER_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            rm -f "$keystore"
+            "${JAVA_HOME}/bin/keytool" -genkeypair -noprompt -keystore "$keystore" \
+              -alias alfa156 -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass 'Alfa156Upload!' -keypass 'Alfa156Upload!' \
+              -dname "CN=KiloLedger, OU=Mobile, O=KiloLedger, L=Minsk, ST=Minsk, C=BY"
+            echo "KILOLEDGER_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEYSTORE_PASSWORD=Alfa156Upload!" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_ALIAS=alfa156" >> "$GITHUB_ENV"
+            echo "KILOLEDGER_KEY_PASSWORD=Alfa156Upload!" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build ARM64 APK
+        run: >-
+          dotnet build KiloLedger.Android/KiloLedger.Android.csproj
+          -c Release
+          -p:RuntimeIdentifier=android-arm64
+          -p:ApplicationVersion=${{ steps.android-version.outputs.version_code }}
+          -p:ApplicationDisplayVersion=${{ steps.ver.outputs.version }}
+          -p:AndroidSdkDirectory="$ANDROID_HOME"
+          -p:JavaSdkDirectory="$JAVA_HOME"
+          -p:AcceptAndroidSDKLicenses=True
+
+      - name: Stage signed APK for artifact
+        id: apk
+        run: |
+          set -euo pipefail
+          version="${{ steps.ver.outputs.version }}"
+          signed="$(find KiloLedger.Android/bin/Release -name '*-Signed.apk' | head -n 1)"
+          if [ -z "$signed" ]; then
+            echo "Signed APK not found" >&2
+            find KiloLedger.Android/bin/Release -name '*.apk' -print >&2 || true
+            exit 1
+          fi
+          dest="${RUNNER_TEMP}/KiloLedger-${version}-test-Signed.apk"
+          cp "$signed" "$dest"
+          echo "path=$dest" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KiloLedger-test-apk
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error

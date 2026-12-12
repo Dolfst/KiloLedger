@@ -25,6 +25,10 @@ using Uri = global::Android.Net.Uri;
 [assembly: Android.App.UsesPermission(Android.Manifest.Permission.Internet)]
 [assembly: Android.App.UsesPermission("android.permission.POST_NOTIFICATIONS")]
 [assembly: Android.App.UsesPermission(Android.Manifest.Permission.Camera)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.AccessFineLocation)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.AccessCoarseLocation)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.ForegroundService)]
+[assembly: Android.App.UsesPermission(Android.Manifest.Permission.ForegroundServiceLocation)]
 
 namespace KiloLedger.Android;
 
@@ -73,6 +77,9 @@ public sealed partial class MainActivity : Activity
     private Button dataMenuButton;
     private Button addCarButton;
     private LinearLayout filterRow;
+    private LinearLayout gpsRecordingRow;
+    private TextView gpsRecordingLabel;
+    private Button gpsRecordingStopButton;
     private TcpListener syncListener;
     private TcpClient syncClient;
     private volatile bool syncActive;
@@ -136,6 +143,9 @@ public sealed partial class MainActivity : Activity
             RefreshServiceNotifications();
             RefreshBudgetNotification();
             RefreshDateReminderNotifications();
+            EnsureGpsSessionOnResume();
+            ApplyPendingGpsTripUiRefresh();
+            RefreshGpsRecordingBanner();
             MaybeShowBackupReminder();
         }
         catch
@@ -225,6 +235,12 @@ public sealed partial class MainActivity : Activity
             {
                 SaveReceiptFromCamera(data);
             }
+            else if (requestCode == TripGpxImportRequest)
+            {
+                if (data == null || data.Data == null)
+                    return;
+                ImportGpxFromUri(data.Data);
+            }
         }
         catch (Exception ex)
         {
@@ -261,10 +277,15 @@ public sealed partial class MainActivity : Activity
         title.SetTextColor(UiTheme.BrandRed);
         titleRow.AddView(title, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WrapContent, 1));
-        dataMenuButton = CreateButton(L10n.Get("menu.data"), ButtonIcons.Menu, delegate { ShowDataMenu(); });
+        dataMenuButton = CreateButton(L10n.Get("menu.data"), ButtonIcons.Data, delegate { ShowDataMenu(); });
         dataMenuButton.TextSize = 12;
         titleRow.AddView(dataMenuButton, new LinearLayout.LayoutParams(
-            Dp(126), ViewGroup.LayoutParams.WrapContent));
+            Dp(96), ViewGroup.LayoutParams.WrapContent));
+        Button tripHubTitleButton = CreateButton(L10n.Get("menu.trips"), ButtonIcons.Trips,
+            delegate { ShowTripHub(); });
+        tripHubTitleButton.TextSize = 12;
+        titleRow.AddView(tripHubTitleButton, new LinearLayout.LayoutParams(
+            Dp(96), ViewGroup.LayoutParams.WrapContent));
         root.AddView(titleRow, UiTheme.MatchWrap());
 
         LinearLayout carRow = UiTheme.NewRow(this);
@@ -279,7 +300,7 @@ public sealed partial class MainActivity : Activity
         carSpinner.ItemSelected += CarSelected;
         carRow.AddView(carSpinner, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WrapContent, 1));
-        addCarButton = CreateButton(L10n.Get("label.car_short"), ButtonIcons.Menu, delegate { ManageCars(); });
+        addCarButton = CreateButton(L10n.Get("label.car_short"), ButtonIcons.Car, delegate { ManageCars(); });
         carRow.AddView(addCarButton, new LinearLayout.LayoutParams(Dp(88), ViewGroup.LayoutParams.WrapContent));
         root.AddView(carRow);
 
@@ -302,11 +323,45 @@ public sealed partial class MainActivity : Activity
         LinearLayout sectionRow3 = UiTheme.NewRow(this);
         sectionRow3.SetPadding(0, 0, 0, Dp(1));
         summaryButton = CreateSectionButton(L10n.Get("button.summary_and_to"), ButtonIcons.Summary, delegate { ShowSummary(); });
-        Button quickFuelButton = CreateSectionButton(L10n.Get("button.quick_fuel"), ButtonIcons.Fuel,
+        Button quickFuelButton = CreateSectionButton(L10n.Get("button.quick_fuel"), ButtonIcons.QuickFuel,
             delegate { ShowQuickFuelEntry(); });
         sectionRow3.AddView(summaryButton, UiTheme.WeightedButton(Dp(3)));
         sectionRow3.AddView(quickFuelButton, UiTheme.WeightedButton(Dp(3)));
         root.AddView(sectionRow3);
+
+        LinearLayout tripsHeader = UiTheme.NewRow(this);
+        tripsHeader.SetPadding(0, Dp(2), 0, 0);
+        TextView tripsLabel = new TextView(this);
+        tripsLabel.Text = L10n.Get("menu.trips");
+        tripsLabel.TextSize = 13;
+        tripsLabel.SetTypeface(tripsLabel.Typeface, AndroidTypefaceStyle.Bold);
+        tripsLabel.SetTextColor(UiTheme.Navy);
+        tripsHeader.AddView(tripsLabel, UiTheme.MatchWrap());
+        root.AddView(tripsHeader);
+
+        LinearLayout tripsRow1 = UiTheme.NewRow(this);
+        tripsRow1.SetPadding(0, 0, 0, Dp(1));
+        Button tripManualButton = CreateSectionButton(L10n.Get("trips.btn_manual"), ButtonIcons.ManualTrip,
+            delegate { RunTripActionIfDataReady(delegate { ShowTripEntry(); }); });
+        tripManualButton.Tag = ButtonIcons.ManualTrip;
+        Button tripGpsButton = CreateSectionButton(L10n.Get("trips.btn_gps"), ButtonIcons.Gps,
+            delegate { RunTripActionIfDataReady(delegate { BeginGpsTripRecording(); }); });
+        tripGpsButton.Tag = ButtonIcons.Gps;
+        tripsRow1.AddView(tripManualButton, UiTheme.WeightedButton(Dp(2)));
+        tripsRow1.AddView(tripGpsButton, UiTheme.WeightedButton(Dp(2)));
+        root.AddView(tripsRow1);
+
+        LinearLayout tripsRow2 = UiTheme.NewRow(this);
+        tripsRow2.SetPadding(0, 0, 0, Dp(1));
+        Button tripGpxButton = CreateSectionButton(L10n.Get("trips.btn_gpx"), ButtonIcons.Gpx,
+            delegate { RunTripActionIfDataReady(delegate { PickGpxFile(); }); });
+        tripGpxButton.Tag = ButtonIcons.Gpx;
+        Button tripReportButton = CreateSectionButton(L10n.Get("trips.btn_report"), ButtonIcons.TripReport,
+            delegate { RunTripActionIfDataReady(delegate { ShowTripReport(); }); });
+        tripReportButton.Tag = ButtonIcons.TripReport;
+        tripsRow2.AddView(tripGpxButton, UiTheme.WeightedButton(Dp(2)));
+        tripsRow2.AddView(tripReportButton, UiTheme.WeightedButton(Dp(2)));
+        root.AddView(tripsRow2);
 
         LinearLayout recordActions = UiTheme.NewRow(this);
         recordActions.SetPadding(0, Dp(1), 0, Dp(1));
@@ -332,6 +387,19 @@ public sealed partial class MainActivity : Activity
         filterRow.AddView(resetFilterButton, UiTheme.WeightedButton(Dp(2)));
         filterRow.AddView(categoriesButton, UiTheme.WeightedButton(Dp(2)));
         root.AddView(filterRow);
+
+        gpsRecordingRow = UiTheme.NewRow(this);
+        gpsRecordingRow.SetPadding(0, Dp(1), 0, Dp(1));
+        gpsRecordingRow.Visibility = ViewStates.Gone;
+        gpsRecordingLabel = new TextView(this);
+        gpsRecordingLabel.TextSize = 13;
+        gpsRecordingLabel.SetTextColor(UiTheme.Navy);
+        gpsRecordingLabel.SetPadding(0, 0, Dp(4), 0);
+        gpsRecordingStopButton = CreateButton(L10n.Get("button.stop_gps"), ButtonIcons.StopGps,
+            delegate { FinishGpsTripRecording(); });
+        gpsRecordingRow.AddView(gpsRecordingLabel, UiTheme.WeightedButton(Dp(2)));
+        gpsRecordingRow.AddView(gpsRecordingStopButton, UiTheme.WeightedButton(Dp(2)));
+        root.AddView(gpsRecordingRow);
 
         status = new TextView(this);
         status.TextSize = 12;
@@ -451,94 +519,6 @@ public sealed partial class MainActivity : Activity
             }
             return insets;
         }
-    }
-
-    private void ShowDataMenu()
-    {
-        bool hasData = IsCompleteData(DataDirectory);
-        List<string> labels = new List<string>();
-        List<Action> actions = new List<Action>();
-
-        if (syncActive)
-        {
-            labels.Add(L10n.Get("button.stop_sync"));
-            actions.Add(delegate { ToggleWiFiSync(); });
-        }
-        else
-        {
-            if (!hasData)
-            {
-                labels.Add(L10n.Get("button.start_fresh"));
-                actions.Add(delegate { StartFromScratch(); });
-            }
-            labels.Add(L10n.Get("button.import_backup"));
-            actions.Add(delegate { ChooseImportFiles(); });
-            if (hasData)
-            {
-                labels.Add(L10n.Get("button.full_zip_export"));
-                actions.Add(delegate { ChooseExportFile(); });
-            }
-            labels.Add(L10n.Get("sync.wifi_title"));
-            actions.Add(delegate { ToggleWiFiSync(); });
-            labels.Add(L10n.Get("button.google_sync"));
-            actions.Add(delegate { SyncGoogle(); });
-            labels.Add(L10n.Get("button.google_settings"));
-            actions.Add(delegate { ConfigureGoogleSync(); });
-            if (hasData)
-            {
-                AddDataWorkspaceMenuItems(labels, actions);
-            }
-        }
-        labels.Add(L10n.Get("title.about"));
-        actions.Add(delegate { ShowAbout(); });
-
-        new AlertDialog.Builder(this)
-            .SetTitle(syncActive ? L10n.Get("status.data_syncing") : L10n.Get("menu.data"))
-            .SetItems(labels.ToArray(), (sender, args) =>
-            {
-                if (args.Which >= 0 && args.Which < actions.Count)
-                    actions[args.Which]();
-            })
-            .SetNegativeButton(L10n.Get("button.close"), delegate { })
-            .Show();
-    }
-
-    private void AddDataWorkspaceMenuItems(List<string> labels, List<Action> actions)
-    {
-        labels.Add(L10n.Get("title.search"));
-        actions.Add(delegate { ShowGlobalSearch(); });
-        labels.Add(L10n.Get("button.duplicates"));
-        actions.Add(delegate { ShowDuplicates(); });
-        labels.Add(L10n.Get("button.data_integrity"));
-        actions.Add(delegate { ShowDataIntegrity(); });
-        labels.Add(L10n.Get("label.service_intervals"));
-        actions.Add(delegate { EditToIntervals(); });
-        labels.Add(L10n.Get("label.currency"));
-        actions.Add(delegate { EditCurrency(); });
-        labels.Add(L10n.Get("label.language"));
-        actions.Add(delegate { EditLanguage(); });
-        labels.Add(L10n.Get("label.monthly_budget"));
-        actions.Add(delegate { EditBudget(); });
-        labels.Add(L10n.Get("label.default_car_full"));
-        actions.Add(delegate { EditDefaultCar(); });
-        labels.Add(L10n.Get("button.quick_fuel"));
-        actions.Add(delegate { ShowQuickFuelEntry(); });
-        labels.Add(L10n.Get("button.trip"));
-        actions.Add(delegate { ShowTripEntry(); });
-        labels.Add(L10n.Get("button.trip_report"));
-        actions.Add(delegate { ShowTripReport(); });
-        labels.Add(L10n.Get("title.backup_reminder"));
-        actions.Add(delegate { EditBackupReminder(); });
-        labels.Add(L10n.Get("label.reminders"));
-        actions.Add(delegate { ManageDateReminders(); });
-        labels.Add(L10n.Get("label.reminder_term"));
-        actions.Add(delegate { EditReminderWarnDays(); });
-        labels.Add(L10n.Get("label.notes"));
-        actions.Add(delegate { ManageCarNotes(); });
-        labels.Add(L10n.Get("backup.on_phone"));
-        actions.Add(delegate { CreateLocalBackup(); });
-        labels.Add(L10n.Get("title.restore_backup"));
-        actions.Add(delegate { RestoreLocalBackup(); });
     }
 
     private string LoadSetting(string key, string fallback)
@@ -1224,7 +1204,7 @@ public sealed partial class MainActivity : Activity
             if (!TryNumber(content[2], out startKm) || !TryNumber(content[3], out endKm) || endKm < startKm)
                 continue;
             decimal distance = endKm - startKm;
-            if (String.Equals((content[4] ?? "").Trim(), "Работа", StringComparison.OrdinalIgnoreCase))
+            if (TripPurpose.IsWork(content[4]))
                 work += distance;
             else
                 personal += distance;
@@ -1669,14 +1649,14 @@ public sealed partial class MainActivity : Activity
             AddReceiptControls(form, receiptRecordId);
 
         LinearLayout buttons = UiTheme.NewRow(this);
-        Button saveButton = CreateButton(L10n.Get("button.save"), null, null);
-        Button cancelButton = CreateButton(L10n.Get("button.cancel"), null, null);
+        Button saveButton = CreateButton(L10n.Get("button.save"), ButtonIcons.Save, null);
+        Button cancelButton = CreateButton(L10n.Get("button.cancel"), ButtonIcons.Cancel, null);
         buttons.AddView(saveButton, UiTheme.WeightedButton());
         buttons.AddView(cancelButton, UiTheme.WeightedButton());
         form.AddView(buttons, UiTheme.MatchWrap());
         if (!String.IsNullOrEmpty(templateType))
         {
-            Button templateButton = CreateButton(L10n.Get("button.save_template"), null, null);
+            Button templateButton = CreateButton(L10n.Get("button.save_template"), ButtonIcons.Save, null);
             templateButton.Click += delegate
             {
                 string validationError;
@@ -1757,7 +1737,7 @@ public sealed partial class MainActivity : Activity
         LinearLayout.LayoutParams thumbParams = new LinearLayout.LayoutParams(Dp(72), Dp(72));
         thumbParams.RightMargin = Dp(8);
         row.AddView(editorReceiptThumb, thumbParams);
-        Button photoButton = CreateButton(L10n.Get("button.photo"), null, delegate { ChooseReceiptSource(); });
+        Button photoButton = CreateButton(L10n.Get("button.photo"), ButtonIcons.Photo, delegate { ChooseReceiptSource(); });
         row.AddView(photoButton, UiTheme.WeightedButton());
         form.AddView(row, UiTheme.MatchWrap());
         RefreshReceiptThumbnail();
@@ -2044,12 +2024,12 @@ public sealed partial class MainActivity : Activity
             chartParams.BottomMargin = Dp(8);
             content.AddView(chart, chartParams);
 
-            Button compareButton = CreateButton(L10n.Get("button.compare_periods"), null, null);
+            Button compareButton = CreateButton(L10n.Get("button.compare_periods"), ButtonIcons.Compare, null);
             LinearLayout.LayoutParams compareParams = UiTheme.MatchWrap();
             compareParams.BottomMargin = Dp(8);
             content.AddView(compareButton, compareParams);
 
-            Button reportButton = CreateButton(L10n.Get("title.period_report"), null, null);
+            Button reportButton = CreateButton(L10n.Get("title.period_report"), ButtonIcons.PeriodReport, null);
             LinearLayout.LayoutParams reportParams = UiTheme.MatchWrap();
             reportParams.BottomMargin = Dp(8);
             content.AddView(reportButton, reportParams);
@@ -2520,6 +2500,7 @@ public sealed partial class MainActivity : Activity
                     input.CopyTo(entryStream);
             }
             ReceiptStore.AddFolderToZip(archive, DataDirectory);
+            TripGpsTrackStore.AddFolderToZip(archive, DataDirectory);
             ZipArchiveEntry snapshotEntry = archive.CreateEntry("snapshot.json", CompressionLevel.Optimal);
             using (StreamWriter writer = new StreamWriter(snapshotEntry.Open(), new UTF8Encoding(false)))
                 writer.Write(BuildSnapshotJson());
