@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.IO;
 using KiloLedger.Localization;
 using Android.App;
 using Android.Content;
@@ -223,7 +222,8 @@ public sealed partial class MainActivity
             }, false);
     }
 
-    protected override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+    protected override void OnRequestPermissionsResult(int requestCode, string[] permissions,
+        global::Android.Content.PM.Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != LocationPermissionRequest)
