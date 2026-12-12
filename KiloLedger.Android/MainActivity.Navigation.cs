@@ -37,7 +37,7 @@ public sealed partial class MainActivity
         };
         new AlertDialog.Builder(this)
             .SetTitle(L10n.Get("menu.data"))
-            .SetItems(labels, delegate(object sender, DialogClickEventArgs e)
+            .SetItems(labels, (sender, e) =>
             {
                 switch (e.Which)
                 {
