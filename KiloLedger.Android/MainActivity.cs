@@ -1656,7 +1656,7 @@ public sealed partial class MainActivity : Activity
         form.AddView(buttons, UiTheme.MatchWrap());
         if (!String.IsNullOrEmpty(templateType))
         {
-            Button templateButton = CreateButton(L10n.Get("button.save_template"), null, null);
+            Button templateButton = CreateButton(L10n.Get("button.save_template"), ButtonIcons.Save, null);
             templateButton.Click += delegate
             {
                 string validationError;
