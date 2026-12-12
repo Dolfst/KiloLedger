@@ -222,7 +222,7 @@ public sealed partial class MainActivity
             }, false);
     }
 
-    protected override void OnRequestPermissionsResult(int requestCode, string[] permissions,
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions,
         global::Android.Content.PM.Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
