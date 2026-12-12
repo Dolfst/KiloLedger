@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using KiloLedger.Localization;
+using Android;
 using Android.App;
 using Android.Graphics.Drawables;
 using Android.Views;
@@ -170,10 +171,7 @@ public sealed partial class MainActivity
     {
         new AlertDialog.Builder(this)
             .SetTitle(title)
-            .SetItems(labels, delegate(object sender, DialogClickEventArgs e)
-            {
-                onPick(e.Which);
-            })
+            .SetItems(labels, delegate(object sender, DialogClickEventArgs e) { onPick(e.Which); })
             .SetNegativeButton(L10n.Get("button.back"), delegate { ShowDataCategoryHub(); })
             .Show();
     }

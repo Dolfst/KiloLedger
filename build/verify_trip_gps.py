@@ -67,8 +67,8 @@ def main() -> int:
     for needle in ("ShowTripHub", "ShowDataCategoryHub", "trips.btn_gps"):
         if needle not in nav and needle not in main_cs:
             errors.append(f"navigation: missing {needle}")
-    if "tripsRow1" not in main_cs and "trips.btn_manual" not in main_cs:
-        errors.append("MainActivity: missing visible trips row")
+    if "trips.btn_manual" not in main_cs or "menu.data_cat_sync" not in nav:
+        errors.append("MainActivity: missing visible trips row or data categories")
 
     codec = (ANDROID / "GpxCodec.cs").read_text(encoding="utf-8")
     for needle in ("HaversineMeters", "DistanceKm", "Parse", "Write"):
