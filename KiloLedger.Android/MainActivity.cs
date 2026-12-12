@@ -323,7 +323,7 @@ public sealed partial class MainActivity : Activity
         LinearLayout sectionRow3 = UiTheme.NewRow(this);
         sectionRow3.SetPadding(0, 0, 0, Dp(1));
         summaryButton = CreateSectionButton(L10n.Get("button.summary_and_to"), ButtonIcons.Summary, delegate { ShowSummary(); });
-        Button quickFuelButton = CreateSectionButton(L10n.Get("button.quick_fuel"), ButtonIcons.Fuel,
+        Button quickFuelButton = CreateSectionButton(L10n.Get("button.quick_fuel"), ButtonIcons.QuickFuel,
             delegate { ShowQuickFuelEntry(); });
         sectionRow3.AddView(summaryButton, UiTheme.WeightedButton(Dp(3)));
         sectionRow3.AddView(quickFuelButton, UiTheme.WeightedButton(Dp(3)));

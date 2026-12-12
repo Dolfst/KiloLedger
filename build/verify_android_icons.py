@@ -35,6 +35,7 @@ def main() -> int:
         "ButtonIcons.Gpx",
         "ButtonIcons.TripReport",
         "ButtonIcons.StopGps",
+        "ButtonIcons.QuickFuel",
     ):
         if needle not in main_cs:
             errors.append(f"MainActivity: missing {needle}")

@@ -17,6 +17,7 @@ internal static class ButtonIcons
     public const string Edit = "edit";
     public const string Delete = "delete";
     public const string Fuel = "fuel";
+    public const string QuickFuel = "quick_fuel";
     public const string Repairs = "repairs";
     public const string Utilities = "utilities";
     public const string Summary = "summary";
@@ -76,6 +77,7 @@ internal static class ButtonIcons
             case Edit: return Resource.Drawable.ic_kl_edit;
             case Delete: return Resource.Drawable.ic_kl_delete;
             case Fuel: return Resource.Drawable.ic_kl_fuel;
+            case QuickFuel: return Resource.Drawable.ic_kl_quick_fuel;
             case Repairs: return Resource.Drawable.ic_kl_repairs;
             case Utilities: return Resource.Drawable.ic_kl_utilities;
             case Summary: return Resource.Drawable.ic_kl_summary;
