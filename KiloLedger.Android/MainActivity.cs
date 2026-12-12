@@ -277,11 +277,11 @@ public sealed partial class MainActivity : Activity
         title.SetTextColor(UiTheme.BrandRed);
         titleRow.AddView(title, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WrapContent, 1));
-        dataMenuButton = CreateButton(L10n.Get("menu.data"), ButtonIcons.Menu, delegate { ShowDataMenu(); });
+        dataMenuButton = CreateButton(L10n.Get("menu.data"), ButtonIcons.Data, delegate { ShowDataMenu(); });
         dataMenuButton.TextSize = 12;
         titleRow.AddView(dataMenuButton, new LinearLayout.LayoutParams(
             Dp(96), ViewGroup.LayoutParams.WrapContent));
-        Button tripHubTitleButton = CreateButton(L10n.Get("menu.trips"), ButtonIcons.Summary,
+        Button tripHubTitleButton = CreateButton(L10n.Get("menu.trips"), ButtonIcons.Trips,
             delegate { ShowTripHub(); });
         tripHubTitleButton.TextSize = 12;
         titleRow.AddView(tripHubTitleButton, new LinearLayout.LayoutParams(
@@ -300,7 +300,7 @@ public sealed partial class MainActivity : Activity
         carSpinner.ItemSelected += CarSelected;
         carRow.AddView(carSpinner, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WrapContent, 1));
-        addCarButton = CreateButton(L10n.Get("label.car_short"), ButtonIcons.Menu, delegate { ManageCars(); });
+        addCarButton = CreateButton(L10n.Get("label.car_short"), ButtonIcons.Car, delegate { ManageCars(); });
         carRow.AddView(addCarButton, new LinearLayout.LayoutParams(Dp(88), ViewGroup.LayoutParams.WrapContent));
         root.AddView(carRow);
 
@@ -341,24 +341,24 @@ public sealed partial class MainActivity : Activity
 
         LinearLayout tripsRow1 = UiTheme.NewRow(this);
         tripsRow1.SetPadding(0, 0, 0, Dp(1));
-        Button tripManualButton = CreateSectionButton(L10n.Get("trips.btn_manual"), ButtonIcons.Edit,
+        Button tripManualButton = CreateSectionButton(L10n.Get("trips.btn_manual"), ButtonIcons.ManualTrip,
             delegate { RunTripActionIfDataReady(delegate { ShowTripEntry(); }); });
-        tripManualButton.Tag = ButtonIcons.Edit;
-        Button tripGpsButton = CreateSectionButton(L10n.Get("trips.btn_gps"), ButtonIcons.Sync,
+        tripManualButton.Tag = ButtonIcons.ManualTrip;
+        Button tripGpsButton = CreateSectionButton(L10n.Get("trips.btn_gps"), ButtonIcons.Gps,
             delegate { RunTripActionIfDataReady(delegate { BeginGpsTripRecording(); }); });
-        tripGpsButton.Tag = ButtonIcons.Sync;
+        tripGpsButton.Tag = ButtonIcons.Gps;
         tripsRow1.AddView(tripManualButton, UiTheme.WeightedButton(Dp(2)));
         tripsRow1.AddView(tripGpsButton, UiTheme.WeightedButton(Dp(2)));
         root.AddView(tripsRow1);
 
         LinearLayout tripsRow2 = UiTheme.NewRow(this);
         tripsRow2.SetPadding(0, 0, 0, Dp(1));
-        Button tripGpxButton = CreateSectionButton(L10n.Get("trips.btn_gpx"), ButtonIcons.Import,
+        Button tripGpxButton = CreateSectionButton(L10n.Get("trips.btn_gpx"), ButtonIcons.Gpx,
             delegate { RunTripActionIfDataReady(delegate { PickGpxFile(); }); });
-        tripGpxButton.Tag = ButtonIcons.Import;
-        Button tripReportButton = CreateSectionButton(L10n.Get("trips.btn_report"), ButtonIcons.Summary,
+        tripGpxButton.Tag = ButtonIcons.Gpx;
+        Button tripReportButton = CreateSectionButton(L10n.Get("trips.btn_report"), ButtonIcons.TripReport,
             delegate { RunTripActionIfDataReady(delegate { ShowTripReport(); }); });
-        tripReportButton.Tag = ButtonIcons.Summary;
+        tripReportButton.Tag = ButtonIcons.TripReport;
         tripsRow2.AddView(tripGpxButton, UiTheme.WeightedButton(Dp(2)));
         tripsRow2.AddView(tripReportButton, UiTheme.WeightedButton(Dp(2)));
         root.AddView(tripsRow2);
@@ -395,7 +395,7 @@ public sealed partial class MainActivity : Activity
         gpsRecordingLabel.TextSize = 13;
         gpsRecordingLabel.SetTextColor(UiTheme.Navy);
         gpsRecordingLabel.SetPadding(0, 0, Dp(4), 0);
-        gpsRecordingStopButton = CreateButton(L10n.Get("button.stop_gps"), ButtonIcons.Delete,
+        gpsRecordingStopButton = CreateButton(L10n.Get("button.stop_gps"), ButtonIcons.StopGps,
             delegate { FinishGpsTripRecording(); });
         gpsRecordingRow.AddView(gpsRecordingLabel, UiTheme.WeightedButton(Dp(2)));
         gpsRecordingRow.AddView(gpsRecordingStopButton, UiTheme.WeightedButton(Dp(2)));
@@ -1649,8 +1649,8 @@ public sealed partial class MainActivity : Activity
             AddReceiptControls(form, receiptRecordId);
 
         LinearLayout buttons = UiTheme.NewRow(this);
-        Button saveButton = CreateButton(L10n.Get("button.save"), null, null);
-        Button cancelButton = CreateButton(L10n.Get("button.cancel"), null, null);
+        Button saveButton = CreateButton(L10n.Get("button.save"), ButtonIcons.Save, null);
+        Button cancelButton = CreateButton(L10n.Get("button.cancel"), ButtonIcons.Cancel, null);
         buttons.AddView(saveButton, UiTheme.WeightedButton());
         buttons.AddView(cancelButton, UiTheme.WeightedButton());
         form.AddView(buttons, UiTheme.MatchWrap());
@@ -1737,7 +1737,7 @@ public sealed partial class MainActivity : Activity
         LinearLayout.LayoutParams thumbParams = new LinearLayout.LayoutParams(Dp(72), Dp(72));
         thumbParams.RightMargin = Dp(8);
         row.AddView(editorReceiptThumb, thumbParams);
-        Button photoButton = CreateButton(L10n.Get("button.photo"), null, delegate { ChooseReceiptSource(); });
+        Button photoButton = CreateButton(L10n.Get("button.photo"), ButtonIcons.Photo, delegate { ChooseReceiptSource(); });
         row.AddView(photoButton, UiTheme.WeightedButton());
         form.AddView(row, UiTheme.MatchWrap());
         RefreshReceiptThumbnail();
@@ -2024,12 +2024,12 @@ public sealed partial class MainActivity : Activity
             chartParams.BottomMargin = Dp(8);
             content.AddView(chart, chartParams);
 
-            Button compareButton = CreateButton(L10n.Get("button.compare_periods"), null, null);
+            Button compareButton = CreateButton(L10n.Get("button.compare_periods"), ButtonIcons.Compare, null);
             LinearLayout.LayoutParams compareParams = UiTheme.MatchWrap();
             compareParams.BottomMargin = Dp(8);
             content.AddView(compareButton, compareParams);
 
-            Button reportButton = CreateButton(L10n.Get("title.period_report"), null, null);
+            Button reportButton = CreateButton(L10n.Get("title.period_report"), ButtonIcons.PeriodReport, null);
             LinearLayout.LayoutParams reportParams = UiTheme.MatchWrap();
             reportParams.BottomMargin = Dp(8);
             content.AddView(reportButton, reportParams);

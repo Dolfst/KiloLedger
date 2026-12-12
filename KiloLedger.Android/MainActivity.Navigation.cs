@@ -191,13 +191,13 @@ public sealed partial class MainActivity
         root.AddView(hint, UiTheme.MatchWrap());
 
         root.AddView(CreateTripHubCard(L10n.Get("trips.manual_entry"), L10n.Get("trips.manual_entry_desc"),
-            ButtonIcons.Edit, delegate { ShowTripEntry(); }));
+            ButtonIcons.ManualTrip, delegate { ShowTripEntry(); }));
         root.AddView(CreateTripHubCard(L10n.Get("trips.record_gps"), L10n.Get("trips.record_gps_desc"),
-            ButtonIcons.Sync, delegate { BeginGpsTripRecording(); }));
+            ButtonIcons.Gps, delegate { BeginGpsTripRecording(); }));
         root.AddView(CreateTripHubCard(L10n.Get("trips.import_gpx"), L10n.Get("trips.import_gpx_desc"),
-            ButtonIcons.Import, delegate { PickGpxFile(); }));
+            ButtonIcons.Gpx, delegate { PickGpxFile(); }));
 
-        Button report = CreateButton(L10n.Get("button.trip_report"), ButtonIcons.Summary,
+        Button report = CreateButton(L10n.Get("button.trip_report"), ButtonIcons.TripReport,
             delegate { ShowTripReport(); });
         root.AddView(report, UiTheme.MatchWrap());
 
