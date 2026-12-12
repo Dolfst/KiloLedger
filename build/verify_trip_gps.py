@@ -63,8 +63,12 @@ def main() -> int:
     main_cs = (ANDROID / "MainActivity.cs").read_text(encoding="utf-8")
     if "TripGpsTrackStore.AddFolderToZip" not in main_cs:
         errors.append("MainActivity: ZIP export must include GpsTracks")
-    if "ShowTripMenu" not in main_cs:
-        errors.append("MainActivity: trip menu should use ShowTripMenu")
+    nav = (ANDROID / "MainActivity.Navigation.cs").read_text(encoding="utf-8")
+    for needle in ("ShowTripHub", "ShowDataCategoryHub", "trips.btn_gps"):
+        if needle not in nav and needle not in main_cs:
+            errors.append(f"navigation: missing {needle}")
+    if "tripsRow1" not in main_cs and "trips.btn_manual" not in main_cs:
+        errors.append("MainActivity: missing visible trips row")
 
     codec = (ANDROID / "GpxCodec.cs").read_text(encoding="utf-8")
     for needle in ("HaversineMeters", "DistanceKm", "Parse", "Write"):

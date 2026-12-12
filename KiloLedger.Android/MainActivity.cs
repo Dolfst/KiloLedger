@@ -280,7 +280,12 @@ public sealed partial class MainActivity : Activity
         dataMenuButton = CreateButton(L10n.Get("menu.data"), ButtonIcons.Menu, delegate { ShowDataMenu(); });
         dataMenuButton.TextSize = 12;
         titleRow.AddView(dataMenuButton, new LinearLayout.LayoutParams(
-            Dp(126), ViewGroup.LayoutParams.WrapContent));
+            Dp(96), ViewGroup.LayoutParams.WrapContent));
+        Button tripHubTitleButton = CreateButton(L10n.Get("menu.trips"), ButtonIcons.Summary,
+            delegate { ShowTripHub(); });
+        tripHubTitleButton.TextSize = 12;
+        titleRow.AddView(tripHubTitleButton, new LinearLayout.LayoutParams(
+            Dp(96), ViewGroup.LayoutParams.WrapContent));
         root.AddView(titleRow, UiTheme.MatchWrap());
 
         LinearLayout carRow = UiTheme.NewRow(this);
@@ -323,6 +328,40 @@ public sealed partial class MainActivity : Activity
         sectionRow3.AddView(summaryButton, UiTheme.WeightedButton(Dp(3)));
         sectionRow3.AddView(quickFuelButton, UiTheme.WeightedButton(Dp(3)));
         root.AddView(sectionRow3);
+
+        LinearLayout tripsHeader = UiTheme.NewRow(this);
+        tripsHeader.SetPadding(0, Dp(2), 0, 0);
+        TextView tripsLabel = new TextView(this);
+        tripsLabel.Text = L10n.Get("menu.trips");
+        tripsLabel.TextSize = 13;
+        tripsLabel.SetTypeface(tripsLabel.Typeface, AndroidTypefaceStyle.Bold);
+        tripsLabel.SetTextColor(UiTheme.Navy);
+        tripsHeader.AddView(tripsLabel, UiTheme.MatchWrap());
+        root.AddView(tripsHeader);
+
+        LinearLayout tripsRow1 = UiTheme.NewRow(this);
+        tripsRow1.SetPadding(0, 0, 0, Dp(1));
+        Button tripManualButton = CreateSectionButton(L10n.Get("trips.btn_manual"), ButtonIcons.Edit,
+            delegate { RunTripActionIfDataReady(delegate { ShowTripEntry(); }); });
+        tripManualButton.Tag = ButtonIcons.Edit;
+        Button tripGpsButton = CreateSectionButton(L10n.Get("trips.btn_gps"), ButtonIcons.Sync,
+            delegate { RunTripActionIfDataReady(delegate { BeginGpsTripRecording(); }); });
+        tripGpsButton.Tag = ButtonIcons.Sync;
+        tripsRow1.AddView(tripManualButton, UiTheme.WeightedButton(Dp(2)));
+        tripsRow1.AddView(tripGpsButton, UiTheme.WeightedButton(Dp(2)));
+        root.AddView(tripsRow1);
+
+        LinearLayout tripsRow2 = UiTheme.NewRow(this);
+        tripsRow2.SetPadding(0, 0, 0, Dp(1));
+        Button tripGpxButton = CreateSectionButton(L10n.Get("trips.btn_gpx"), ButtonIcons.Import,
+            delegate { RunTripActionIfDataReady(delegate { PickGpxFile(); }); });
+        tripGpxButton.Tag = ButtonIcons.Import;
+        Button tripReportButton = CreateSectionButton(L10n.Get("trips.btn_report"), ButtonIcons.Summary,
+            delegate { RunTripActionIfDataReady(delegate { ShowTripReport(); }); });
+        tripReportButton.Tag = ButtonIcons.Summary;
+        tripsRow2.AddView(tripGpxButton, UiTheme.WeightedButton(Dp(2)));
+        tripsRow2.AddView(tripReportButton, UiTheme.WeightedButton(Dp(2)));
+        root.AddView(tripsRow2);
 
         LinearLayout recordActions = UiTheme.NewRow(this);
         recordActions.SetPadding(0, Dp(1), 0, Dp(1));
@@ -480,94 +519,6 @@ public sealed partial class MainActivity : Activity
             }
             return insets;
         }
-    }
-
-    private void ShowDataMenu()
-    {
-        bool hasData = IsCompleteData(DataDirectory);
-        List<string> labels = new List<string>();
-        List<Action> actions = new List<Action>();
-
-        if (syncActive)
-        {
-            labels.Add(L10n.Get("button.stop_sync"));
-            actions.Add(delegate { ToggleWiFiSync(); });
-        }
-        else
-        {
-            if (!hasData)
-            {
-                labels.Add(L10n.Get("button.start_fresh"));
-                actions.Add(delegate { StartFromScratch(); });
-            }
-            labels.Add(L10n.Get("button.import_backup"));
-            actions.Add(delegate { ChooseImportFiles(); });
-            if (hasData)
-            {
-                labels.Add(L10n.Get("button.full_zip_export"));
-                actions.Add(delegate { ChooseExportFile(); });
-            }
-            labels.Add(L10n.Get("sync.wifi_title"));
-            actions.Add(delegate { ToggleWiFiSync(); });
-            labels.Add(L10n.Get("button.google_sync"));
-            actions.Add(delegate { SyncGoogle(); });
-            labels.Add(L10n.Get("button.google_settings"));
-            actions.Add(delegate { ConfigureGoogleSync(); });
-            if (hasData)
-            {
-                AddDataWorkspaceMenuItems(labels, actions);
-            }
-        }
-        labels.Add(L10n.Get("title.about"));
-        actions.Add(delegate { ShowAbout(); });
-
-        new AlertDialog.Builder(this)
-            .SetTitle(syncActive ? L10n.Get("status.data_syncing") : L10n.Get("menu.data"))
-            .SetItems(labels.ToArray(), (sender, args) =>
-            {
-                if (args.Which >= 0 && args.Which < actions.Count)
-                    actions[args.Which]();
-            })
-            .SetNegativeButton(L10n.Get("button.close"), delegate { })
-            .Show();
-    }
-
-    private void AddDataWorkspaceMenuItems(List<string> labels, List<Action> actions)
-    {
-        labels.Add(L10n.Get("title.search"));
-        actions.Add(delegate { ShowGlobalSearch(); });
-        labels.Add(L10n.Get("button.duplicates"));
-        actions.Add(delegate { ShowDuplicates(); });
-        labels.Add(L10n.Get("button.data_integrity"));
-        actions.Add(delegate { ShowDataIntegrity(); });
-        labels.Add(L10n.Get("label.service_intervals"));
-        actions.Add(delegate { EditToIntervals(); });
-        labels.Add(L10n.Get("label.currency"));
-        actions.Add(delegate { EditCurrency(); });
-        labels.Add(L10n.Get("label.language"));
-        actions.Add(delegate { EditLanguage(); });
-        labels.Add(L10n.Get("label.monthly_budget"));
-        actions.Add(delegate { EditBudget(); });
-        labels.Add(L10n.Get("label.default_car_full"));
-        actions.Add(delegate { EditDefaultCar(); });
-        labels.Add(L10n.Get("button.quick_fuel"));
-        actions.Add(delegate { ShowQuickFuelEntry(); });
-        labels.Add(L10n.Get("button.trip"));
-        actions.Add(delegate { ShowTripMenu(); });
-        labels.Add(L10n.Get("button.trip_report"));
-        actions.Add(delegate { ShowTripReport(); });
-        labels.Add(L10n.Get("title.backup_reminder"));
-        actions.Add(delegate { EditBackupReminder(); });
-        labels.Add(L10n.Get("label.reminders"));
-        actions.Add(delegate { ManageDateReminders(); });
-        labels.Add(L10n.Get("label.reminder_term"));
-        actions.Add(delegate { EditReminderWarnDays(); });
-        labels.Add(L10n.Get("label.notes"));
-        actions.Add(delegate { ManageCarNotes(); });
-        labels.Add(L10n.Get("backup.on_phone"));
-        actions.Add(delegate { CreateLocalBackup(); });
-        labels.Add(L10n.Get("title.restore_backup"));
-        actions.Add(delegate { RestoreLocalBackup(); });
     }
 
     private string LoadSetting(string key, string fallback)
