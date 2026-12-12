@@ -26,7 +26,7 @@ public sealed partial class MainActivity
                 L10n.Get("trips.manual_entry"),
                 L10n.Get("trips.record_gps"),
                 L10n.Get("trips.import_gpx")
-            }, delegate (DialogClickEventArgs e)
+            }, delegate(object sender, DialogClickEventArgs e)
             {
                 if (e.Which == 0)
                     ShowTripEntry();

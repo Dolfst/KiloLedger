@@ -152,7 +152,7 @@ internal sealed class TripGpsForegroundService : Service, ILocationListener
         builder.SetContentTitle(title)
             .SetContentText(text)
             .SetStyle(new Notification.BigTextStyle().BigText(text))
-            .SetSmallIcon(global::Android.Resource.Drawable.IcMenuMyplaces)
+            .SetSmallIcon(Resource.Drawable.icon)
             .SetContentIntent(content)
             .SetOngoing(true);
         if (Build.VERSION.SdkInt >= BuildVersionCodes.KitkatWatch)
