@@ -5,6 +5,7 @@ using System.IO;
 using KiloLedger.Localization;
 using Android.App;
 using Android.Content;
+using Android.Locations;
 using Android.OS;
 using Android.Widget;
 using Uri = global::Android.Net.Uri;
@@ -79,6 +80,8 @@ public sealed partial class MainActivity
                 decimal startKm;
                 if (!TryNumber(values[1], out startKm) || startKm < 0)
                     throw new InvalidOperationException(L10n.Get("error.trip_odometer_range"));
+                if (!EnsureLocationReadyForGps())
+                    return;
                 if (!EnsureLocationPermissionForGps())
                 {
                     pendingGpsStartAfterPermission = true;
@@ -90,6 +93,22 @@ public sealed partial class MainActivity
                 }
                 StartGpsService(values[0], startKm, values[2], values[3]);
             }, false);
+    }
+
+    private bool EnsureLocationReadyForGps()
+    {
+        LocationManager manager = (LocationManager)GetSystemService(LocationService);
+        if (manager == null)
+        {
+            ShowMessage(L10n.Get("error.gps_location_off"));
+            return false;
+        }
+        bool enabled = manager.IsProviderEnabled(LocationManager.GpsProvider) ||
+            manager.IsProviderEnabled(LocationManager.NetworkProvider);
+        if (enabled)
+            return true;
+        ShowMessage(L10n.Get("error.gps_location_off"));
+        return false;
     }
 
     private bool EnsureLocationPermissionForGps()
@@ -121,6 +140,7 @@ public sealed partial class MainActivity
             StartForegroundService(intent);
         else
             StartService(intent);
+        RefreshGpsRecordingBanner();
         ShowMessage(L10n.Get("trips.gps_started"));
     }
 
@@ -128,27 +148,30 @@ public sealed partial class MainActivity
     {
         try
         {
-            decimal? distanceKm = TripGpsRecordingHelper.CompleteRecording();
+            decimal? distanceKm = TripGpsRecordingHelper.CompleteRecording(markPendingUiRefresh: false);
             if (!distanceKm.HasValue)
             {
                 ShowMessage(L10n.Get("error.gpx_too_few_points"));
-                StopGpsService();
+                StopGpsServiceOnly();
+                RefreshGpsRecordingBanner();
                 return;
             }
             RefreshRecords();
+            RefreshGpsRecordingBanner();
             ShowMessage((L10n.Get("msg.trip_saved") + " ") + Money(distanceKm.Value) + (" " + L10n.Get("unit.km")));
         }
         catch (Exception ex)
         {
             ShowMessage(ex.Message);
         }
-        StopGpsService();
+        StopGpsServiceOnly();
     }
 
-    private void StopGpsService()
+    private void StopGpsServiceOnly()
     {
         Intent stop = new Intent(this, typeof(TripGpsForegroundService));
         stop.SetAction(TripGpsForegroundService.ActionStop);
+        stop.PutExtra(TripGpsForegroundService.ExtraSkipSave, true);
         StartService(stop);
     }
 
@@ -233,6 +256,8 @@ public sealed partial class MainActivity
         if (!granted || !pendingGpsStartAfterPermission)
             return;
         pendingGpsStartAfterPermission = false;
+        if (!EnsureLocationReadyForGps())
+            return;
         string car = LoadSetting("gps_pending_car", currentCar);
         decimal startKm;
         if (!Decimal.TryParse(LoadSetting("gps_pending_start_km", "0"), NumberStyles.Number,
@@ -246,5 +271,29 @@ public sealed partial class MainActivity
     private void EnsureGpsSessionOnResume()
     {
         TripGpsSession.ReloadFromDisk(DataDirectory);
+    }
+
+    private void ApplyPendingGpsTripUiRefresh()
+    {
+        string car;
+        if (!TripGpsRecordingHelper.TryConsumePendingUiRefresh(DataDirectory, out car))
+            return;
+        SetCurrentCar(car);
+        RefreshRecords();
+        ShowMessage(L10n.Get("msg.trip_saved"));
+    }
+
+    private void RefreshGpsRecordingBanner()
+    {
+        if (gpsRecordingRow == null)
+            return;
+        TripGpsSession.ReloadFromDisk(DataDirectory);
+        if (!TripGpsSession.IsActive)
+        {
+            gpsRecordingRow.Visibility = ViewStates.Gone;
+            return;
+        }
+        gpsRecordingRow.Visibility = ViewStates.Visible;
+        gpsRecordingLabel.Text = TripGpsSession.StatusText();
     }
 }

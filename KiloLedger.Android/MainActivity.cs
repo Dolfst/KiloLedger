@@ -77,6 +77,9 @@ public sealed partial class MainActivity : Activity
     private Button dataMenuButton;
     private Button addCarButton;
     private LinearLayout filterRow;
+    private LinearLayout gpsRecordingRow;
+    private TextView gpsRecordingLabel;
+    private Button gpsRecordingStopButton;
     private TcpListener syncListener;
     private TcpClient syncClient;
     private volatile bool syncActive;
@@ -141,6 +144,8 @@ public sealed partial class MainActivity : Activity
             RefreshBudgetNotification();
             RefreshDateReminderNotifications();
             EnsureGpsSessionOnResume();
+            ApplyPendingGpsTripUiRefresh();
+            RefreshGpsRecordingBanner();
             MaybeShowBackupReminder();
         }
         catch
@@ -343,6 +348,19 @@ public sealed partial class MainActivity : Activity
         filterRow.AddView(resetFilterButton, UiTheme.WeightedButton(Dp(2)));
         filterRow.AddView(categoriesButton, UiTheme.WeightedButton(Dp(2)));
         root.AddView(filterRow);
+
+        gpsRecordingRow = UiTheme.NewRow(this);
+        gpsRecordingRow.SetPadding(0, Dp(1), 0, Dp(1));
+        gpsRecordingRow.Visibility = ViewStates.Gone;
+        gpsRecordingLabel = new TextView(this);
+        gpsRecordingLabel.TextSize = 13;
+        gpsRecordingLabel.SetTextColor(UiTheme.Navy);
+        gpsRecordingLabel.SetPadding(0, 0, Dp(4), 0);
+        gpsRecordingStopButton = CreateButton(L10n.Get("button.stop_gps"), ButtonIcons.Delete,
+            delegate { FinishGpsTripRecording(); });
+        gpsRecordingRow.AddView(gpsRecordingLabel, UiTheme.WeightedButton(Dp(2)));
+        gpsRecordingRow.AddView(gpsRecordingStopButton, UiTheme.WeightedButton(Dp(2)));
+        root.AddView(gpsRecordingRow);
 
         status = new TextView(this);
         status.TextSize = 12;
@@ -1235,7 +1253,7 @@ public sealed partial class MainActivity : Activity
             if (!TryNumber(content[2], out startKm) || !TryNumber(content[3], out endKm) || endKm < startKm)
                 continue;
             decimal distance = endKm - startKm;
-            if (String.Equals((content[4] ?? "").Trim(), "Работа", StringComparison.OrdinalIgnoreCase))
+            if (TripPurpose.IsWork(content[4]))
                 work += distance;
             else
                 personal += distance;

@@ -11,11 +11,14 @@ namespace KiloLedger.Android;
 internal sealed class TripGpsForegroundService : Service, ILocationListener
 {
     internal const int NotificationId = 9201;
-    internal const string ChannelId = "gps_trip";
+    internal const string ChannelId = "gps_trip_recording";
     internal const string ActionStop = "com.kiloledger.app.GPS_TRIP_STOP";
     internal const string ExtraDataDir = "dataDir";
+    internal const string ExtraSkipSave = "skipSave";
 
     private LocationManager locationManager;
+    private long lastNotificationUpdateElapsedMs;
+    private const long NotificationUpdateIntervalMs = 10_000;
 
     public override IBinder OnBind(Intent intent)
     {
@@ -25,7 +28,7 @@ internal sealed class TripGpsForegroundService : Service, ILocationListener
     public override void OnCreate()
     {
         base.OnCreate();
-        NotificationHelper.EnsureChannel(this, ChannelId,
+        NotificationHelper.EnsureSilentOngoingChannel(this, ChannelId,
             L10n.Get("trips.gps_channel_name"), L10n.Get("trips.gps_channel_desc"));
     }
 
@@ -33,7 +36,9 @@ internal sealed class TripGpsForegroundService : Service, ILocationListener
     {
         if (intent != null && ActionStop.Equals(intent.Action, StringComparison.Ordinal))
         {
-            TripGpsRecordingHelper.CompleteRecording();
+            bool skipSave = intent.GetBooleanExtra(ExtraSkipSave, false);
+            if (!skipSave && TripGpsSession.IsActive)
+                TripGpsRecordingHelper.CompleteRecording();
             StopLocationUpdates();
             StopForegroundCompat();
             StopSelf();
@@ -71,13 +76,23 @@ internal sealed class TripGpsForegroundService : Service, ILocationListener
         if (location.HasAccuracy)
             accuracy = location.Accuracy;
         TripGpsSession.AddPoint(location.Latitude, location.Longitude, time, accuracy);
-        NotificationManager manager = (NotificationManager)GetSystemService(NotificationService);
-        if (manager != null)
-        {
-#pragma warning disable CA1422
-            manager.Notify(NotificationId, BuildNotification());
-#pragma warning restore CA1422
-        }
+        MaybeUpdateForegroundNotification();
+    }
+
+    private void MaybeUpdateForegroundNotification()
+    {
+        long now = SystemClock.ElapsedRealtime();
+        if (lastNotificationUpdateElapsedMs > 0 &&
+            now - lastNotificationUpdateElapsedMs < NotificationUpdateIntervalMs)
+            return;
+        lastNotificationUpdateElapsedMs = now;
+        Notification notification = BuildNotification();
+#pragma warning disable CA1416, CA1422
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.Q)
+            StartForeground(NotificationId, notification, global::Android.Content.PM.ForegroundService.TypeLocation);
+        else
+            StartForeground(NotificationId, notification);
+#pragma warning restore CA1416, CA1422
     }
 
     public void OnProviderDisabled(string provider) { }
@@ -154,7 +169,13 @@ internal sealed class TripGpsForegroundService : Service, ILocationListener
             .SetStyle(new Notification.BigTextStyle().BigText(text))
             .SetSmallIcon(Resource.Drawable.icon)
             .SetContentIntent(content)
-            .SetOngoing(true);
+            .SetOngoing(true)
+            .SetOnlyAlertOnce(true);
+        if (Build.VERSION.SdkInt < BuildVersionCodes.O)
+        {
+            builder.SetPriority((int)NotificationPriority.Low);
+            builder.SetDefaults(0);
+        }
         if (Build.VERSION.SdkInt >= BuildVersionCodes.KitkatWatch)
         {
             Notification.Action stopAction = new Notification.Action.Builder(

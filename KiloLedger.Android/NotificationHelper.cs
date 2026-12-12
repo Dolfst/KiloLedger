@@ -9,14 +9,37 @@ internal static class NotificationHelper
 {
     internal static void EnsureChannel(Context context, string channelId, string name, string description)
     {
+        EnsureChannel(context, channelId, name, description, NotificationImportance.Default, false);
+    }
+
+    /// <summary>Channel for ongoing foreground work: low importance, no sound or vibration.</summary>
+    internal static void EnsureSilentOngoingChannel(Context context, string channelId, string name, string description)
+    {
+        EnsureChannel(context, channelId, name, description, NotificationImportance.Low, true);
+    }
+
+    private static void EnsureChannel(
+        Context context,
+        string channelId,
+        string name,
+        string description,
+        NotificationImportance importance,
+        bool silentOngoing)
+    {
         if (Build.VERSION.SdkInt < BuildVersionCodes.O)
             return;
 #pragma warning disable CA1416
         NotificationManager manager = (NotificationManager)context.GetSystemService(Context.NotificationService);
         if (manager == null)
             return;
-        NotificationChannel channel = new NotificationChannel(channelId, name, NotificationImportance.Default);
+        NotificationChannel channel = new NotificationChannel(channelId, name, importance);
         channel.Description = description;
+        if (silentOngoing)
+        {
+            channel.EnableVibration(false);
+            channel.SetSound(null, null);
+            channel.SetShowBadge(false);
+        }
         manager.CreateNotificationChannel(channel);
 #pragma warning restore CA1416
     }

@@ -75,6 +75,19 @@ def main() -> int:
     if "GpsTracks" not in store:
         errors.append("TripGpsTrackStore: missing GpsTracks folder name")
 
+    service = (ANDROID / "TripGpsForegroundService.cs").read_text(encoding="utf-8")
+    for needle in (
+        "EnsureSilentOngoingChannel",
+        "SetOnlyAlertOnce(true)",
+        "gps_trip_recording",
+    ):
+        if needle not in service:
+            errors.append(f"TripGpsForegroundService.cs: missing silent notification {needle}")
+
+    notify_helper = (ANDROID / "NotificationHelper.cs").read_text(encoding="utf-8")
+    if "NotificationImportance.Low" not in notify_helper:
+        errors.append("NotificationHelper: GPS channel should use Low importance")
+
     strings = (ANDROID / "Assets/strings.en.json").read_text(encoding="utf-8")
     for key in ("trips.record_gps", "trips.import_gpx", "error.gpx_too_few_points"):
         if key not in strings:
